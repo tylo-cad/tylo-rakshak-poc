@@ -2,7 +2,7 @@
  * जाँच: अनुवाद (src/i18n.js) पूरे और सही जगह इस्तेमाल हैं या नहीं।
  *   क. हर कुंजी पाँचों भाषाओं में मौजूद है
  *   ख. कोई अनुवाद खाली नहीं है
- *   ग. index.html और src/app.js में इस्तेमाल हुई हर कुंजी i18n में है
+ *   ग. index.html, src/app.js और src/helplines.js में इस्तेमाल हुई हर कुंजी i18n में है
  *   और: हर भाषा में {खाने} हिंदी जैसे ही हों; अंक केवल अंग्रेज़ी में हों;
  *       index.html में कोई शब्द सीधे न लिखा हो (केवल data-i18n कुंजियाँ)।
  * चलाएँ:  node tools/check_i18n.js
@@ -14,6 +14,7 @@ const { LANGS, STR } = require('../src/i18n.js');
 const root = path.join(__dirname, '..');
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const app = fs.readFileSync(path.join(root, 'src', 'app.js'), 'utf8');
+const helplines = fs.readFileSync(path.join(root, 'src', 'helplines.js'), 'utf8');
 
 let pass = 0, total = 0;
 const problems = [];
@@ -43,8 +44,9 @@ const used = new Set();
 for (const re of [/data-i18n(?:-ph|-aria)?="(\w+)"/g, /data-title-key="(\w+)"/g]) for (const m of html.matchAll(re)) used.add(m[1]);
 const usedHtml = used.size;
 for (const re of [/(?<![.\w])t\(\s*'(\w+)'/g, /\bL\(\s*'(\w+)'/g, /data-i18n="(\w+)"/g, /data-i18n-ph="(\w+)"/g]) for (const m of app.matchAll(re)) used.add(m[1]);
+for (const m of helplines.matchAll(/\bkey:\s*'(\w+)'/g)) used.add(m[1]);
 const unknown = [...used].filter((k) => !(k in STR.hi));
-check(`ग. index.html (${usedHtml}) और app.js में इस्तेमाल हुई हर कुंजी (कुल ${used.size}) i18n में है`, unknown);
+check(`ग. index.html (${usedHtml}), app.js और helplines.js में इस्तेमाल हुई हर कुंजी (कुल ${used.size}) i18n में है`, unknown);
 
 // हर भाषा में {खाने} वही
 const ph = (s) => [...String(s).matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort().join(',');

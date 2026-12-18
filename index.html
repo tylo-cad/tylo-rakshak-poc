@@ -25,46 +25,84 @@
   --on-dark:#F7F1E3;
   --ok:#1F6B45; --ok-bg:#DCEFE2;
   --warn-bg:#FBE3D6;
+  --yellow-bg:#FDEFC4; --yellow-ink:#5A3E00; --yellow-line:#F2B33D;
   --na-bg:#E3E6EA;
   --sim-bg:#F6E0AA; --sim-ink:#573A00;
   --demo-bg:#FFD84D; --demo-ink:#3A2A00;
   --road:#3B4249; --white:#FFFFFF;
+  --shade:rgba(19,32,43,.55);
   --tap:48px;          /* हर बटन की कम से कम ऊँचाई */
+  --w:480px;           /* बड़ी स्क्रीन पर ऐप की अधिकतम चौड़ाई */
 }
 *{box-sizing:border-box}
 [hidden]{display:none!important}
-html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans Devanagari","Noto Sans Bengali","Noto Sans Tamil","Hind","Mukta",system-ui,sans-serif;font-size:17px;line-height:1.5}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);font-family:"Noto Sans Devanagari","Noto Sans Bengali","Noto Sans Tamil","Hind","Mukta",system-ui,sans-serif;font-size:17px;line-height:1.5}
+body{overflow:hidden}
 button,.btn,select,input{min-height:var(--tap)}
 button,.btn{overflow-wrap:break-word;word-break:normal;white-space:normal}
-header{position:sticky;top:0;z-index:8;background:var(--dark);color:var(--on-dark);padding:8px 12px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
-header b{font-size:19px}
+
+/* ढाँचा: ऊपर पट्टी, बीच में स्क्रॉल, नीचे सूचना और टैब। सूचना (toast) अपनी जगह लेती है, कुछ नहीं ढकती */
+#shell{position:relative;max-width:var(--w);height:100%;height:100dvh;margin:0 auto;display:flex;flex-direction:column;background:var(--bg)}
+@media (min-width:500px){#shell{border-left:1px solid var(--line);border-right:1px solid var(--line)}}
+header{position:relative;z-index:45;flex:0 0 auto;background:var(--dark);color:var(--on-dark);padding:6px 12px;padding-top:calc(6px + env(safe-area-inset-top));display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px}
+#brandBtn{background:none;border:0;color:var(--on-dark);padding:0 4px 0 0;display:flex;align-items:baseline;gap:6px;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;user-select:none}
+#brandBtn b{font-size:22px;line-height:1.1;font-weight:800}
+#brandBtn small{font-size:12px;letter-spacing:.5px;color:var(--amber);font-weight:700}
 .badges{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
-.badge{font-size:13px;background:var(--amber);color:var(--dark);border-radius:999px;padding:2px 10px;font-weight:700}
+.badge{font-size:13px;background:var(--dark3);color:var(--on-dark);border-radius:999px;padding:2px 10px;font-weight:700}
 .badge.demo{background:var(--demo-bg);color:var(--demo-ink)}
 #langBtn{background:var(--dark2);color:var(--on-dark);border:1px solid var(--dark3);border-radius:12px;padding:6px 12px;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
-#langMenu{position:absolute;right:12px;top:100%;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:4px;min-width:170px}
+#langMenu{position:absolute;right:12px;top:100%;z-index:60;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:6px;box-shadow:0 8px 24px rgba(0,0,0,.18);display:flex;flex-direction:column;gap:4px;min-width:170px}
 #langMenu button{background:var(--card);color:var(--ink);border:0;border-radius:10px;font:inherit;font-size:18px;text-align:left;padding:8px 12px;cursor:pointer}
 #langMenu button.sel{background:var(--dark);color:var(--on-dark)}
-#demoBar{flex:1 1 100%;margin:2px -12px -8px;background:var(--amber);color:var(--dark);display:flex;gap:8px;align-items:center;padding:6px 12px;font-weight:700;font-size:15px;line-height:1.35}
+#demoBar{flex:1 1 100%;margin:2px -12px -6px;background:var(--amber);color:var(--dark);display:flex;gap:8px;align-items:center;padding:6px 12px;font-weight:700;font-size:15px;line-height:1.35}
 #demoBar span{flex:1;min-width:0}
 #demoBar button{flex:0 0 auto;background:var(--dark);color:var(--on-dark);border:0;border-radius:12px;padding:6px 14px;font:inherit;font-weight:700}
-#toast{position:fixed;left:12px;right:12px;bottom:84px;z-index:20;background:var(--dark);color:var(--on-dark);border-radius:14px;padding:12px 14px;font-size:15px;text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.25)}
-.steps{display:flex;gap:4px;padding:10px 12px 0;overflow-x:auto}
+.steps{flex:0 0 auto;display:flex;gap:4px;padding:8px 12px;overflow-x:auto;border-bottom:1px solid var(--line)}
 .steps button{flex:0 0 auto;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:4px 12px;font:inherit;font-size:14px;color:var(--soft)}
 .steps button.on{background:var(--dark);color:var(--on-dark);border-color:var(--dark)}
-main{max-width:560px;margin:0 auto;padding:12px 14px 120px}
+main{flex:1 1 auto;min-height:0;overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;padding:12px 14px 20px}
+#toast{flex:0 0 auto;align-self:center;max-width:calc(100% - 24px);margin:4px 12px 6px;background:var(--dark);color:var(--on-dark);border-radius:999px;padding:6px 14px;font-size:14px;line-height:1.35;text-align:center;box-shadow:0 2px 8px rgba(0,0,0,.2)}
+
+/* नीचे 5 टैब */
+#tabs{flex:0 0 auto;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+#tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:58px;background:none;border:0;color:var(--soft);font:inherit;font-size:12px;line-height:1.2;padding:6px 2px;cursor:pointer;min-width:0}
+#tabs button span{max-width:100%;overflow-wrap:anywhere;text-align:center}
+#tabs svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#tabs button.on{color:var(--accent);font-weight:700}
+#tabs button.on svg{stroke-width:2.4}
+nav.tour{flex:0 0 auto;background:var(--dark);padding:8px 12px calc(8px + env(safe-area-inset-bottom));display:flex;gap:8px}
+nav.tour button{flex:1;min-width:0;border:0;border-radius:12px;padding:8px;font:inherit;font-weight:700;font-size:16px;line-height:1.25}
+#prevBtn{background:var(--dark2);color:var(--on-dark)}
+#tourClose{flex:0 0 auto!important;background:var(--dark3);color:var(--on-dark)}
+#nextBtn{background:var(--amber);color:var(--dark)}
+/* सामान्य उपयोग में टैब; "डेमो देखें" में पुरानी क्रम-पट्टी और पिछला/अगला */
+body:not(.tour) .steps,body:not(.tour) nav.tour,body:not(.tour) .touronly{display:none}
+body.tour #tabs{display:none}
+body:not(.tour):not(.demo) .devonly{display:none}
+/* अलार्म, भाषा, स्प्लैश और राहवीर-मोड में नीचे-ऊपर की पट्टियाँ नहीं */
+body[data-scr="alarm"] #tabs,body[data-scr="lang"] #tabs,body[data-scr="lang"] nav.tour,body[data-scr="lang"] .steps,body.splashing #tabs{display:none}
+body.rvmode:not(.autodemo) header,body.rvmode #tabs,body.rvmode .steps,body.rvmode nav.tour{display:none}
+body:not(.rvmode) .rvonly{display:none}
+body.rvmode .rvhide{display:none}
+
 section.screen{display:none}
 section.screen.on{display:block}
-h1{font-size:27px;line-height:1.25;margin:8px 0}
+h1{font-size:26px;line-height:1.25;margin:6px 0 8px}
 h2{font-size:22px;line-height:1.3;margin:6px 0 10px}
 h3{font-size:18px;line-height:1.35;margin:0 0 6px}
 p{margin:0 0 10px}
 .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:0 0 12px}
 .muted{color:var(--soft);font-size:15px}
+.small{font-size:13px}
 .note{font-size:14px;color:var(--soft);background:var(--note);border-radius:12px;padding:10px 12px;margin:0 0 12px}
+.warn{display:flex;flex-wrap:wrap;align-items:center;gap:8px;background:var(--yellow-bg);color:var(--yellow-ink);border:1px solid var(--yellow-line);border-radius:12px;padding:8px 12px;margin:0 0 10px;font-size:15px;font-weight:700}
+.warn span{flex:1 1 180px;min-width:0}
+.warn button{flex:0 0 auto;background:var(--dark);color:var(--on-dark);border:0;border-radius:10px;padding:6px 12px;font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+.credit{font-size:12px;color:var(--soft);margin:6px 0 0}
 label{display:block;font-size:14px;color:var(--soft);margin:8px 0 4px}
 input,select,textarea{width:100%;font:inherit;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--white);color:var(--ink)}
-input.bad{border:2px solid var(--accent);background:var(--warn-bg)}
+input.bad,select.bad{border:2px solid var(--accent);background:var(--warn-bg)}
 .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px}
 .btn{display:flex;align-items:center;justify-content:center;width:100%;border:0;border-radius:14px;padding:12px 14px;font:inherit;font-weight:700;font-size:18px;line-height:1.3;margin:8px 0;cursor:pointer;text-align:center;text-decoration:none}
 .btn.main{background:var(--accent);color:var(--on-accent)}
@@ -80,7 +118,6 @@ input.bad{border:2px solid var(--accent);background:var(--warn-bg)}
 .grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
 .err{background:var(--warn-bg);color:var(--accent);border-radius:12px;padding:10px 12px;font-size:15px;font-weight:700;margin:0 0 10px}
 .err:empty{display:none}
-.okmsg{color:var(--ok);font-weight:700}
 .state{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px}
 .dot{flex:0 0 auto;width:14px;height:14px;border-radius:50%;background:var(--soft)}
 .dot.armed{background:var(--ok);box-shadow:0 0 0 6px var(--ok-bg)}
@@ -96,7 +133,8 @@ input.bad{border:2px solid var(--accent);background:var(--warn-bg)}
 .kpi span{display:block;font-size:12px;overflow-wrap:anywhere}
 canvas{width:100%;height:110px;background:var(--dark);border-radius:12px;display:block}
 .gpsq{font-size:14px;color:var(--soft);margin-top:8px}
-.log{font-size:14px;max-height:260px;overflow:auto;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
+.roadnow{font-size:16px;font-weight:700;margin:8px 0 0;overflow-wrap:anywhere}
+.log{font-size:14px;max-height:300px;overflow:auto;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:8px 10px}
 .log div{border-bottom:1px dashed var(--line);padding:4px 0}
 .alarm{background:var(--accent);color:var(--on-accent);border-radius:20px;padding:20px;text-align:center}
 .alarm h2{color:var(--on-accent)}
@@ -104,34 +142,53 @@ canvas{width:100%;height:110px;background:var(--dark);border-radius:12px;display
 .alarm .btn{background:var(--on-accent);color:var(--accent);font-size:22px}
 .listen{font-size:15px}
 .msg{white-space:pre-wrap;overflow-wrap:anywhere;font-size:15px;background:var(--white);border:1px solid var(--line);border-radius:12px;padding:10px}
+.testhdr{background:var(--demo-bg);color:var(--demo-ink);font-weight:800;border-radius:12px;padding:8px 12px;margin:0 0 10px;text-align:center}
+.hl{margin:0 0 8px}
+.hl .btn{margin:0}
+.hl p{margin:4px 2px 0}
+.hosp{border-top:1px dashed var(--line);padding:8px 0}
+.hosp:first-of-type{border-top:0}
+.hosp b{display:block;overflow-wrap:anywhere}
+.hosp .grid2{margin-top:4px}
 .rv{background:var(--dark);color:var(--on-dark);border-radius:20px;padding:18px}
 .rv h2{color:var(--amber)}
 .rv .big{font-size:22px;font-weight:700}
+.rv .alerth{font-size:26px;line-height:1.3;color:var(--white);margin:0 0 10px}
 .rv .btn.line{background:var(--dark2);color:var(--on-dark);border-color:var(--dark3)}
+.rv .btn.dark{background:var(--dark2);color:var(--on-dark);border:2px solid var(--amber)}
 .rv .card{color:var(--ink)}
+.rv .muted{color:var(--on-dark)}
+.rv .card .muted{color:var(--soft)}
+.rv a.plain{color:var(--amber)}
+.ack{font-size:15px;font-weight:700;color:var(--amber);margin:4px 0 10px}
 .tag{display:inline-block;font-size:12px;font-weight:700;border-radius:999px;padding:2px 9px;margin:0 0 6px}
 .tag.sim{background:var(--sim-bg);color:var(--sim-ink)}
-.perm{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:6px 10px}
-.perm h3{margin:0;min-width:0}
+.plist .card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px 10px;padding:10px 12px}
+.plist h3{margin:0;min-width:0;flex:1 1 150px}
 .pst{flex:0 1 auto;max-width:100%;overflow-wrap:anywhere;text-align:center;font-size:13px;font-weight:700;border-radius:999px;padding:3px 10px;background:var(--note);color:var(--soft)}
 .pst.ok{background:var(--ok-bg);color:var(--ok)}
 .pst.no{background:var(--warn-bg);color:var(--accent)}
 .pst.na{background:var(--na-bg);color:var(--soft)}
+.plist .btn{flex:1 1 100%;margin:0}
 .langs .btn{font-size:24px;min-height:64px}
 table.res{width:100%;border-collapse:collapse;font-size:14px}
 table.res td{border-bottom:1px solid var(--line);padding:5px 4px;vertical-align:top;overflow-wrap:anywhere}
-nav.tour{position:fixed;left:0;right:0;bottom:0;background:var(--dark);padding:10px 12px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;z-index:6}
-nav.tour button{flex:1;min-width:0;border:0;border-radius:12px;padding:10px;font:inherit;font-weight:700;font-size:16px;line-height:1.25}
-#prevBtn{background:var(--dark2);color:var(--on-dark)}
-#nextBtn{background:var(--amber);color:var(--dark)}
+/* अनुमति-कार्ड: बीच स्क्रीन पर, एक बार में एक */
+#permModal{position:fixed;inset:0;z-index:40;background:var(--shade);display:flex;align-items:center;justify-content:center;padding:70px 14px 14px}
+.mcard{width:100%;max-width:440px;max-height:100%;overflow-y:auto;background:var(--card);border-radius:22px;padding:20px 18px;box-shadow:0 18px 50px rgba(0,0,0,.35);text-align:center}
+.mstep{font-size:13px;font-weight:700;color:var(--soft);margin-bottom:6px}
+.micon{width:84px;height:84px;border-radius:50%;background:var(--dark);color:var(--amber);display:flex;align-items:center;justify-content:center;margin:0 auto 10px}
+.micon svg{width:46px;height:46px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.mcard h2{margin:4px 0 6px}
+.mcard .why{font-size:17px;margin:0 0 12px}
+.mcard .how{text-align:left;background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:8px 12px;margin:0 0 8px;font-size:14px}
+.mcard .how b{display:block;font-size:15px}
+.mcard .how p{margin:2px 0 0}
+.mcard .err{text-align:left}
 /* डेमो में कोई असली SMS या कॉल न जाए */
 body.autodemo a[href^="tel:"],body.autodemo a[href^="sms:"]{pointer-events:none;opacity:.7}
-/* भाषा-स्क्रीन और स्प्लैश के समय नीचे-ऊपर की पट्टियाँ छिपीं */
-body.splashing,body.bare{overflow-x:hidden}
-body.splashing nav.tour,body.splashing .steps,body.bare nav.tour,body.bare .steps{display:none}
-body.splashing{overflow:hidden}
 /* स्प्लैश: सड़क वाला एनिमेशन */
-#splash{position:fixed;inset:0;z-index:50;background:var(--dark);overflow:hidden;cursor:pointer;transition:opacity .45s ease}
+#splash{position:fixed;inset:0;z-index:70;background:var(--dark);overflow:hidden;cursor:pointer;transition:opacity .45s ease}
 #splash.out{opacity:0}
 #splash .rise{position:absolute;left:0;right:0;bottom:0;height:100%;perspective:600px;perspective-origin:50% 30%;animation:roadUp 1.5s cubic-bezier(.2,.7,.2,1) both}
 #splash .road{position:absolute;left:50%;bottom:-10%;width:min(70vw,340px);height:130%;margin-left:calc(min(70vw,340px) / -2);background:var(--road);border-left:14px solid var(--accent);border-right:14px solid var(--accent);transform:rotateX(58deg);transform-origin:50% 100%}
@@ -153,8 +210,9 @@ body.splashing{overflow:hidden}
 </div>
 <script>document.body.classList.add('splashing');</script>
 
+<div id="shell">
 <header>
-  <b data-i18n="brand"></b>
+  <button id="brandBtn" type="button"><b data-i18n="splash_word"></b><small data-i18n="brand_by"></small></button>
   <span class="badges">
     <span class="badge demo" id="demoBadge" data-i18n="demo_badge" hidden></span>
     <span class="badge" data-i18n="version"></span>
@@ -163,11 +221,10 @@ body.splashing{overflow:hidden}
   <div id="langMenu" hidden></div>
   <div id="demoBar" role="status" hidden><span id="demoText"></span><button id="demoStop" data-i18n="demo_stop"></button></div>
 </header>
-<div id="toast" role="status" hidden></div>
 <div class="steps" id="steps"></div>
-<main>
+<main id="main">
 
-<!-- भाषा (पहली बार, अनुमति से पहले) -->
+<!-- भाषा (पहली बार) -->
 <section class="screen" id="s-lang">
   <h2 data-i18n="lang_h"></h2>
   <p class="muted" data-i18n="lang_sub"></p>
@@ -175,24 +232,24 @@ body.splashing{overflow:hidden}
   <button class="btn main" id="langGo" data-i18n="lang_go" disabled></button>
 </section>
 
-<!-- अनुमतियाँ -->
+<!-- अनुमतियों की स्थिति -->
 <section class="screen" id="s-perm" data-title-key="t_perm">
   <h2 data-i18n="perm_h"></h2>
   <p class="muted" data-i18n="perm_sub"></p>
-  <div class="card"><div class="perm"><h3 data-i18n="perm_motion_h"></h3><span class="pst" id="stMotion" data-i18n="pst_wait"></span></div><p class="muted" data-i18n="perm_motion_p"></p><button class="btn dark small" id="pMotion" data-i18n="perm_motion_btn"></button><p id="pMotionS" class="muted"></p></div>
-  <div class="card"><div class="perm"><h3 data-i18n="perm_gps_h"></h3><span class="pst" id="stGps" data-i18n="pst_wait"></span></div><p class="muted" data-i18n="perm_gps_p"></p><button class="btn dark small" id="pGps" data-i18n="perm_gps_btn"></button><p id="pGpsS" class="muted"></p></div>
-  <div class="card"><div class="perm"><h3 data-i18n="perm_mic_h"></h3><span class="pst" id="stMic" data-i18n="pst_wait"></span></div><p class="muted" data-i18n="perm_mic_p"></p><button class="btn line small" id="pMic" data-i18n="perm_mic_btn"></button><p id="pMicS" class="muted"></p></div>
-  <div class="card"><div class="perm"><h3 data-i18n="perm_notif_h"></h3><span class="pst" id="stNotif" data-i18n="pst_wait"></span></div><p class="muted" data-i18n="perm_notif_p"></p><button class="btn line small" id="pNotif" data-i18n="perm_notif_btn"></button><p id="pNotifS" class="muted"></p></div>
+  <div class="plist">
+    <div class="card"><h3 data-i18n="p_gps_h"></h3><span class="pst" id="stGps"></span><button class="btn line small" data-fix="gps" data-i18n="pst_fix"></button></div>
+    <div class="card"><h3 data-i18n="p_motion_h"></h3><span class="pst" id="stMotion"></span><button class="btn line small" data-fix="motion" data-i18n="pst_fix"></button></div>
+    <div class="card"><h3 data-i18n="p_mic_h"></h3><span class="pst" id="stMic"></span><button class="btn line small" data-fix="mic" data-i18n="pst_fix"></button></div>
+    <div class="card"><h3 data-i18n="p_notif_h"></h3><span class="pst" id="stNotif"></span><button class="btn line small" data-fix="notif" data-i18n="pst_fix"></button></div>
+  </div>
   <div class="note" data-i18n="perm_gnss"></div>
-  <button class="btn main" id="permGo" data-i18n="perm_go" disabled></button>
-  <p class="muted" id="permGoS" data-i18n="perm_go_wait"></p>
-  <button class="linkbtn" id="permDemo" data-i18n="perm_demo"></button>
 </section>
 
-<!-- शुरुआत (होम) -->
+<!-- होम -->
 <section class="screen" id="s-home" data-title-key="t_home">
   <h1 data-i18n="home_h"></h1>
   <p class="muted" data-i18n="home_p"></p>
+  <div id="homeWarn"></div>
   <div class="card">
     <h3 data-i18n="home_status_h"></h3>
     <div class="status">
@@ -205,19 +262,15 @@ body.splashing{overflow:hidden}
   <button class="btn dark big" id="tripBtn" data-i18n="home_trip"></button>
   <button class="btn line big" id="rvBtn" data-i18n="home_rv"></button>
   <button class="btn main big" id="homeSos" data-i18n="home_sos"></button>
-  <div class="card">
+  <div class="card touronly">
     <button class="btn amber" id="autoDemoBtn" data-i18n="home_demo"></button>
     <p class="muted" data-i18n="home_demo_p"></p>
   </div>
-  <button class="btn line small" data-go="setup" data-i18n="home_setup"></button>
-  <div class="card">
-    <h3 data-i18n="home_feat_h"></h3>
-    <p class="muted" data-i18n="home_feat_p"></p>
-  </div>
+  <button class="btn line small" id="tourBtn" data-i18n="tour_btn"></button>
   <div class="note" data-i18n="home_note"></div>
 </section>
 
-<!-- सेटअप -->
+<!-- संपर्क (सेटअप) -->
 <section class="screen" id="s-setup" data-title-key="t_setup">
   <h2 data-i18n="setup_h"></h2>
   <div class="note" data-i18n="privacy"></div>
@@ -226,6 +279,10 @@ body.splashing{overflow:hidden}
     <div class="row">
       <div><label for="fVehicle" data-i18n="f_vehicle"></label><select id="fVehicle"><option value="bike" data-i18n="v_bike"></option><option value="car" data-i18n="v_car"></option></select></div>
       <div><label for="fBlood" data-i18n="f_blood"></label><select id="fBlood"><option value="" data-i18n="blood_unknown"></option><option>A+</option><option>A-</option><option>B+</option><option>B-</option><option>O+</option><option>O-</option><option>AB+</option><option>AB-</option></select></div>
+    </div>
+    <div class="row">
+      <div><label for="fPeople" data-i18n="f_people"></label><select id="fPeople"></select></div>
+      <div><label for="fFuel" id="fFuelL" data-i18n="f_fuel_opt"></label><select id="fFuel"><option value="" data-i18n="fuel_none"></option><option value="petrol" data-i18n="fuel_petrol"></option><option value="diesel" data-i18n="fuel_diesel"></option><option value="cng" data-i18n="fuel_cng"></option><option value="ev" data-i18n="fuel_ev"></option></select></div>
     </div>
     <label for="fMed" data-i18n="f_med"></label><input id="fMed" data-i18n-ph="f_med_ph">
   </div>
@@ -245,6 +302,7 @@ body.splashing{overflow:hidden}
   <div class="note" id="tripCard" hidden><b data-i18n="trip_note"></b><br><span id="wakeS"></span></div>
   <div class="card">
     <div class="state"><span class="dot" id="stDot"></span><span id="stText" data-i18n="st_rest"></span></div>
+    <p class="roadnow" id="roadNow" hidden></p>
     <div class="kpis">
       <div class="kpi"><b id="kSpeed">–</b><span data-i18n="k_speed"></span></div>
       <div class="kpi"><b id="kG">–</b><span data-i18n="k_g"></span></div>
@@ -253,8 +311,9 @@ body.splashing{overflow:hidden}
     <canvas id="chart" width="600" height="160" data-i18n-aria="chart_aria"></canvas>
     <p class="gpsq" id="gpsQ" data-i18n="gps_none"></p>
     <p class="muted" data-i18n="guard_note"></p>
+    <p class="credit" data-i18n="osm_credit"></p>
   </div>
-  <div class="card">
+  <div class="card devonly">
     <h3 data-i18n="test_h"></h3>
     <div class="grid2">
       <button class="btn line small" data-replay="bike_crash_freefall" data-i18n="test_crash"></button>
@@ -271,7 +330,7 @@ body.splashing{overflow:hidden}
   <button class="btn main" id="sosBtn" data-i18n="sos_self"></button>
 </section>
 
-<!-- अलार्म -->
+<!-- अलार्म (अपने-आप खुलता है) -->
 <section class="screen" id="s-alarm" data-title-key="t_alarm">
   <div class="alarm">
     <h2 data-i18n="alarm_h"></h2>
@@ -284,48 +343,55 @@ body.splashing{overflow:hidden}
   <button class="btn dark" id="sendNow" data-i18n="send_now"></button>
 </section>
 
-<!-- मदद -->
+<!-- मदद (अपने-आप खुलती है) -->
 <section class="screen" id="s-help" data-title-key="t_help">
   <h2 data-i18n="help_h"></h2>
-  <div class="card"><h3 data-i18n="msg_h"></h3><div class="msg" id="msg"></div></div>
+  <div class="card"><h3 data-i18n="msg_h"></h3><div class="msg" id="msg"></div><p class="muted small" id="helpRoad"></p></div>
   <div class="card" id="helpContactsCard">
     <h3 data-i18n="help_contacts_h"></h3>
     <div id="helpContacts"></div>
     <button class="btn main small" id="smsAll" data-i18n="sms_all"></button>
     <button class="btn line small" id="shareBtn" data-i18n="share"></button>
   </div>
-  <div class="grid2">
-    <a class="btn dark" href="tel:112" data-i18n="call_112"></a>
-    <a class="btn dark" href="tel:108" data-i18n="call_108"></a>
-  </div>
-  <a class="btn line small" href="tel:1033" data-i18n="call_1033"></a>
+  <div class="card" id="helpLines"><h3 data-i18n="hl_h"></h3><div class="hlbox"></div></div>
+  <div class="card hospcard" id="helpHosp"></div>
   <div class="card" id="respCard">
     <span class="tag sim" data-i18n="tag_demo"></span>
     <h3 data-i18n="resp_h"></h3>
     <div id="resp"></div>
     <p class="muted" data-i18n="resp_note"></p>
   </div>
+  <button class="btn line small" id="openRv" data-i18n="help_rv"></button>
   <div class="note" data-i18n="help_note"></div>
+  <p class="credit" data-i18n="osm_credit"></p>
 </section>
 
 <!-- राहवीर -->
 <section class="screen" id="s-rv" data-title-key="t_rv">
   <div class="rv">
-    <h2 data-i18n="rv_h"></h2>
+    <h2 class="rvhide" data-i18n="rv_h"></h2>
+    <p class="alerth rvonly" data-i18n="rv_alert_h"></p>
     <p class="big" id="rvName"></p>
     <p><span data-i18n="rv_blood"></span> <b id="rvBlood"></b></p>
     <p><span data-i18n="rv_med"></span> <b id="rvMed"></b></p>
-    <a class="btn main" href="tel:108" data-i18n="rv_108"></a>
-    <a class="btn line" href="tel:112" data-i18n="rv_112"></a>
+    <button class="btn amber big rvonly" id="rvAck" data-i18n="rv_ack"></button>
+    <p class="ack" id="rvAckS" hidden></p>
     <div id="rvContacts"></div>
+    <div id="rvLines"><div class="hlbox"></div></div>
+    <button class="btn main small rvonly" id="rvSms" data-i18n="sms_all"></button>
+    <div class="card hospcard rvonly" id="rvHosp"></div>
     <div class="card" id="rvHelper">
       <h3 data-i18n="rv_helper_h"></h3>
       <p class="muted" data-i18n="rv_p1"></p>
       <p class="muted" data-i18n="rv_p2"></p>
       <p class="muted" data-i18n="rv_p3"></p>
+      <p class="muted"><span data-i18n="rv_blood_need"></span> <a class="plain" id="rvRakt" target="_blank" rel="noopener" data-i18n="rv_rakt"></a></p>
+      <p class="muted small" data-i18n="rv_src"></p>
     </div>
+    <button class="btn line small rvonly" id="rvMsg" data-i18n="rv_msg"></button>
   </div>
   <p class="muted" data-i18n="rv_note"></p>
+  <button class="linkbtn rvonly" id="rvExit" data-i18n="rv_exit"></button>
 </section>
 
 <!-- लॉग -->
@@ -333,17 +399,50 @@ body.splashing{overflow:hidden}
   <h2 data-i18n="log_h"></h2>
   <div class="card"><h3 data-i18n="log_dev_h"></h3><div class="log" id="log"></div>
   <div class="grid2"><button class="btn line small" id="logSave" data-i18n="log_save"></button><button class="btn line small" id="logClear" data-i18n="log_clear"></button></div></div>
-  <div class="card"><h3 data-i18n="log_tests_h"></h3><button class="btn dark small" id="runAll" data-i18n="log_run"></button><table class="res" id="resT"></table>
+  <div class="card devonly"><h3 data-i18n="log_tests_h"></h3><button class="btn dark small" id="runAll" data-i18n="log_run"></button><table class="res" id="resT"></table>
   <p class="muted" data-i18n="log_full"></p></div>
 </section>
 
 </main>
-<nav class="tour"><button id="prevBtn" data-i18n="nav_prev"></button><button id="nextBtn" data-i18n="nav_next"></button></nav>
+<div id="toast" role="status" aria-live="polite" hidden></div>
+<nav id="tabs">
+  <button data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8"/><path d="M5 10v10h5v-6h4v6h5V10"/></svg><span data-i18n="tab_home"></span></button>
+  <button data-tab="guard"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M9 12l2 2 4-4"/></svg><span data-i18n="tab_trip"></span></button>
+  <button data-tab="setup"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg><span data-i18n="tab_contacts"></span></button>
+  <button data-tab="rv"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><span data-i18n="tab_rv"></span></button>
+  <button data-tab="log"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6h12M9 12h12M9 18h12"/><path d="M4 6h.01M4 12h.01M4 18h.01"/></svg><span data-i18n="tab_log"></span></button>
+</nav>
+<nav class="tour"><button id="prevBtn" data-i18n="nav_prev"></button><button id="tourClose" data-i18n="tour_close"></button><button id="nextBtn" data-i18n="nav_next"></button></nav>
+</div>
+
+<!-- अनुमति-कार्ड: एक बार में एक, केवल "अनुमति दें" -->
+<div id="permModal" role="dialog" aria-modal="true" aria-labelledby="pmTitle" hidden>
+  <div class="mcard">
+    <div class="mstep" id="pmStep"></div>
+    <div class="micon" id="pmIcon"></div>
+    <h2 id="pmTitle"></h2>
+    <p class="why" id="pmWhy"></p>
+    <button class="btn main big" id="pmAllow" data-i18n="pm_allow"></button>
+    <p class="muted" id="pmBusy" hidden></p>
+    <div id="pmDenied" hidden>
+      <div class="err" id="pmDeniedWhy"></div>
+      <h3 data-i18n="pm_how_h"></h3>
+      <div class="how"><b data-i18n="how_android_h"></b><p id="pmHowA"></p></div>
+      <div class="how"><b data-i18n="how_iphone_h"></b><p id="pmHowI"></p></div>
+      <div class="how"><b data-i18n="how_pc_h"></b><p id="pmHowP"></p></div>
+      <button class="btn dark" id="pmRecheck" data-i18n="pm_recheck"></button>
+      <button class="btn line small" id="pmContinue" data-i18n="pm_continue" hidden></button>
+    </div>
+    <button class="linkbtn" id="pmClose" data-i18n="pm_close" hidden></button>
+  </div>
+</div>
 
 <script src="src/i18n.js"></script>
 <script src="src/detector.js"></script>
 <script src="src/digipin.js"></script>
 <script src="src/location.js"></script>
+<script src="src/helplines.js"></script>
+<script src="src/roadinfo.js"></script>
 <script src="src/demo-traces.js"></script>
 <script src="src/app.js"></script>
 </body>

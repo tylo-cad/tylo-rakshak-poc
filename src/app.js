@@ -1,15 +1,19 @@
-/* TYLO रक्षक बीटा 0.3: स्क्रीनें, भाषा, सेंसर, अलार्म, मदद-संदेश और स्वचालित डेमो
+/* TYLO रक्षक बीटा 0.4: स्क्रीनें, टैब, अनुमति-कार्ड, सेंसर, अलार्म, सड़क-पहचान, अस्पताल, मदद-संदेश, राहवीर मोड
  * हर दिखने वाला शब्द src/i18n.js से आता है: t('कुंजी') या L('कुंजी')। L केवल कुंजी लौटाता है,
  * ताकि tools/check_i18n.js हर इस्तेमाल हुई कुंजी पकड़ सके।
+ * पहचान के नियम src/detector.js में हैं; यहाँ उन्हें बदला नहीं जाता।
  */
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const I = window.TyloI18n;
+  const I = window.TyloI18n, HL = window.TyloHelplines, RD = window.TyloRoad;
   const L = (k) => k; // कुंजी का निशान (अनुवाद बाद में होता है)
-  // स्प्लैश और भाषा-स्क्रीन सबसे पहले आते हैं, पर ऊपर की बटन-पट्टी में नहीं दिखते
+  const body = document.body, mainEl = $('main');
+  // "डेमो देखें" में दिखने वाला पुराना क्रम (स्प्लैश और भाषा इसमें नहीं)
   const ORDER = ['perm', 'home', 'setup', 'guard', 'alarm', 'help', 'rv', 'log'];
+  const TABS = ['home', 'guard', 'setup', 'rv', 'log'];
   const DEMO_LOC = { lat: 25.4762, lon: 80.3359 };
+  const RC = RD.createClient(); // Nominatim और Overpass (क़तार, cache, समय-सीमा roadinfo.js में)
 
   // ---------- भंडारण (ब्राउज़र रोक दे तब भी ऐप चले) ----------
   const store = {
@@ -18,6 +22,9 @@
   };
   let profile = store.get('profile', null);
   if (!profile || !Array.isArray(profile.contacts)) profile = { name: '', vehicle: 'bike', blood: '', med: '', contacts: [] };
+  if (!(profile.people >= 1 && profile.people <= 8)) profile.people = 1;
+  if (!['', 'petrol', 'diesel', 'cng', 'ev'].includes(profile.fuel || '')) profile.fuel = '';
+  profile.fuel = profile.fuel || '';
   while (profile.contacts.length < 5) profile.contacts.push({ n: '', p: '' });
   let events = store.get('events', []);
 
@@ -63,8 +70,9 @@
     translateAll();
     buildSteps(); go(cur, true);
     renderLangButtons();
-    if (lastHelp) renderHelp();
-    renderLog(); renderHome(); fillRv(); updateGpsLine();
+    if (flow) renderPerm();
+    if (lastHelp) { renderHelp(); refetchRoad(); }
+    renderLog(); renderHome(); fillRv(); updateGpsLine(); updateRoadLine();
     if (lastRunAll) $('runAll').onclick();
   }
 
@@ -89,35 +97,41 @@
     const m = $('langMenu'); m.hidden = !m.hidden; $('langBtn').setAttribute('aria-expanded', String(!m.hidden));
   };
   document.addEventListener('click', (e) => { if (!$('langMenu').hidden && !e.target.closest('#langMenu')) closeLangMenu(); });
-  $('langGo').onclick = () => { store.set('lang', lang); go(autoSkip ? 'home' : 'perm'); };
+  $('langGo').onclick = () => { store.set('lang', lang); go('home'); beginPerms(); };
 
-  // ---------- छोटी सूचना (toast) ----------
+  // ---------- छोटी सूचना (toast): टैब के ठीक ऊपर अपनी जगह पर, 2.5 सेकंड ----------
   let toastTimer = null;
   function toast(k, v) {
     const el = $('toast'); setT(el, k, v); el.hidden = false;
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.hidden = true), 4000);
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => (el.hidden = true), 2500);
   }
 
   // ---------- अंक और समय: हमेशा अंग्रेज़ी अंकों में ----------
   const pad = (n) => String(n).padStart(2, '0');
   const fmtTime = (d) => `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
   const fmtDateTime = (d) => `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}, ${fmtTime(d)}`;
+  function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
 
-  // ---------- स्क्रीनें ----------
-  let cur = 'perm';
+  // ---------- स्क्रीनें, टैब और "डेमो देखें" ----------
+  let cur = 'home';
   function go(id, keepScroll) {
     cur = id;
     document.querySelectorAll('section.screen').forEach((s) => s.classList.toggle('on', s.id === 's-' + id));
     document.querySelectorAll('#steps button').forEach((b) => b.classList.toggle('on', b.dataset.id === id));
-    document.body.classList.toggle('bare', id === 'lang');
+    document.querySelectorAll('#tabs button').forEach((b) => {
+      const on = b.dataset.tab === id; b.classList.toggle('on', on);
+      if (on) b.setAttribute('aria-current', 'page'); else b.removeAttribute('aria-current');
+    });
+    body.dataset.scr = id;
     const i = ORDER.indexOf(id);
     $('prevBtn').disabled = i <= 0;
     setT($('nextBtn'), id === 'guard' ? L('nav_next_test') : id === 'alarm' ? L('nav_next_help') : i === ORDER.length - 1 ? L('nav_next_home') : L('nav_next'));
-    if (id === 'guard') updateGpsLine();
+    if (id === 'guard') { updateGpsLine(); updateRoadLine(); }
     if (id === 'home') renderHome();
     if (id === 'rv') fillRv();
     if (id === 'log') renderLog();
-    if (!keepScroll) window.scrollTo(0, 0);
+    if (id === 'help' && !lastHelp) buildHelp(null, null, 'sos', false);
+    if (!keepScroll) mainEl.scrollTop = 0;
   }
   function buildSteps() {
     const steps = $('steps'); steps.innerHTML = '';
@@ -127,15 +141,43 @@
       b.onclick = () => go(id); steps.appendChild(b);
     });
   }
-  document.querySelectorAll('[data-go]').forEach((b) => (b.onclick = () => go(b.dataset.go)));
+  document.querySelectorAll('#tabs button').forEach((b) => (b.onclick = () => go(b.dataset.tab)));
+  function setTour(on) {
+    body.classList.toggle('tour', on);
+    if (!on && auto) stopAutoDemo();
+    go(on ? 'perm' : 'home');
+  }
+  $('tourBtn').onclick = () => setTour(true);
+  $('tourClose').onclick = () => setTour(false);
   $('prevBtn').onclick = () => { const i = ORDER.indexOf(cur); if (i > 0) go(ORDER[i - 1]); };
   $('nextBtn').onclick = () => {
-    if (cur === 'perm') return leavePerm(!permReady());
-    if (cur === 'setup') return saveSetup();
+    if (cur === 'setup') return saveSetup(true);
     if (cur === 'guard') return replay('bike_crash_freefall');
     if (cur === 'alarm') return finishAlarm('manual_next');
+    if (cur === 'rv' && rvActive) exitRvMode(true);
     const i = ORDER.indexOf(cur);
     go(i === ORDER.length - 1 ? 'home' : ORDER[i + 1]);
+  };
+
+  // ---------- छिपा डेमो मोड: लिंक में ?demo=1, या "रक्षक" नाम पर 5 बार जल्दी-जल्दी ----------
+  let demoMode = false;
+  function setDemo(on) {
+    demoMode = !!on;
+    body.classList.toggle('demo', demoMode);
+    $('demoBadge').hidden = !demoMode;
+    if (demoMode) { log('demo', L('ev_demo')); if (flow && !flow.fix) closeFlow(); }
+    renderHome();
+    if (lastHelp) renderHelp();
+  }
+  let taps = [];
+  $('brandBtn').onclick = () => {
+    const now = Date.now();
+    taps = taps.filter((x) => now - x < 2500); taps.push(now);
+    if (taps.length < 5) return;
+    taps = [];
+    setDemo(!demoMode);
+    toast(demoMode ? L('demo_on') : L('demo_off'));
+    if (!demoMode && permsChecked && !permReady()) startPermFlow();
   };
 
   // ---------- लॉग (कुंजी और मान सहेजे जाते हैं, दिखते चुनी भाषा में) ----------
@@ -149,7 +191,6 @@
       ? events.map((e) => `<div><b>${fmtTime(new Date(e.at))}</b> · ${esc(e.k ? t(e.k, e.v) : e.text || '')}</div>`).join('')
       : `<div class="muted">${esc(t('log_empty'))}</div>`;
   }
-  function esc(s) { return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
   function download(name, obj) {
     try {
       const blob = new Blob([JSON.stringify(obj, null, 1)], { type: 'application/json' });
@@ -160,7 +201,7 @@
   $('logSave').onclick = () => download('tylo-log.json', events.map((e) => Object.assign({ text: e.k ? t(e.k, e.v) : e.text }, e)));
   $('logClear').onclick = () => { events = []; store.set('events', events); renderLog(); };
 
-  // ---------- सेटअप: भारतीय मोबाइल नंबर की जाँच ----------
+  // ---------- संपर्क (सेटअप): भारतीय मोबाइल नंबर की जाँच ----------
   /** +91, 91 या 0 हटाकर 10 अंकों का नंबर (6-9 से शुरू); गलत हो तो null, खाली हो तो '' */
   function normPhone(raw) {
     let s = String(raw || '').replace(/[\s\-().]/g, '');
@@ -171,11 +212,18 @@
     return /^[6-9]\d{9}$/.test(s) ? s : null;
   }
   const telOf = (p) => '+91' + p;
+  const vehKey = (v) => (v === 'car' ? L('veh_car') : L('veh_bike'));
+  const FUEL = { petrol: L('fuel_petrol'), diesel: L('fuel_diesel'), cng: L('fuel_cng'), ev: L('fuel_ev') };
+  function fuelLabel() { setT($('fFuelL'), $('fVehicle').value === 'car' ? L('f_fuel') : L('f_fuel_opt')); }
   function renderSetup() {
+    $('fPeople').innerHTML = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `<option value="${n}">${n}</option>`).join('');
     $('fName').value = profile.name; $('fVehicle').value = profile.vehicle; $('fBlood').value = profile.blood; $('fMed').value = profile.med;
+    $('fPeople').value = String(profile.people); $('fFuel').value = profile.fuel;
+    fuelLabel();
     $('contacts').innerHTML = profile.contacts.map((c, i) => `<div class="row"><div><label for="cn${i}" data-i18n="c_name" data-i18n-vars='{"i":${i + 1}}'>${esc(t('c_name', { i: i + 1 }))}</label><input id="cn${i}" value="${esc(c.n)}"></div><div><label for="cp${i}" data-i18n="c_phone">${esc(t('c_phone'))}</label><input id="cp${i}" inputmode="tel" autocomplete="tel" value="${esc(c.p)}" data-i18n-ph="c_phone_ph" placeholder="${esc(t('c_phone_ph'))}"></div></div>`).join('');
   }
-  /** सेटअप के खाने पढ़कर जाँचना। लौटाता है { contacts, errors: [{k, v}] } */
+  $('fVehicle').onchange = () => { fuelLabel(); $('fFuel').classList.remove('bad'); };
+  /** सेटअप के खाने पढ़कर जाँचना। लौटाता है { contacts, errors: [[कुंजी, मान]] } */
   function readContacts() {
     const errors = [], contacts = [];
     profile.contacts.forEach((_, i) => {
@@ -193,18 +241,25 @@
     errors.forEach(([k, v]) => { const d = document.createElement('div'); setT(d, k, v); box.appendChild(d); });
     if (errors.length) box.scrollIntoView({ block: 'center' });
   }
-  function saveSetup() {
+  function saveSetup(fromTour) {
     const r = readContacts();
+    const car = $('fVehicle').value === 'car';
+    const fuelBad = car && !$('fFuel').value;
+    $('fFuel').classList.toggle('bad', fuelBad);
+    if (fuelBad) r.errors.push([L('err_fuel')]);
     showErrors(r.errors);
     if (r.errors.length) return false;
-    profile = { name: $('fName').value.trim(), vehicle: $('fVehicle').value, blood: $('fBlood').value, med: $('fMed').value.trim(), contacts: r.contacts };
+    profile = {
+      name: $('fName').value.trim(), vehicle: $('fVehicle').value, blood: $('fBlood').value, med: $('fMed').value.trim(),
+      people: +$('fPeople').value || 1, fuel: $('fFuel').value, contacts: r.contacts,
+    };
     store.set('profile', profile); det = newDetector();
-    log('setup', L('ev_setup'), { v: { k: profile.vehicle === 'car' ? L('veh_car') : L('veh_bike') }, n: profile.contacts.filter((c) => c.p).length });
+    log('setup', L('ev_setup'), { v: { k: vehKey(profile.vehicle) }, n: profile.contacts.filter((c) => c.p).length });
     toast(L('setup_ok'));
-    go('guard');
+    go(fromTour === true ? 'guard' : 'home');
     return true;
   }
-  $('saveSetup').onclick = saveSetup;
+  $('saveSetup').onclick = () => saveSetup(body.classList.contains('tour'));
   $('testSms').onclick = () => {
     if (auto) { toast(L('demo_blocked')); return; }
     const r = readContacts();
@@ -242,35 +297,21 @@
       if (e.type === 'rejected') { setState('armed', L('st_armed')); log('rejected', L('ev_rejected'), { g: e.peakG, why: reasonOf(e.reason), src }); }
       if (e.type === 'crash') {
         log('crash', L('ev_crash'), { src, g: e.peakG, d: e.tiltDeg, n: e.severity, sev: sevOf(e) }, { crash: e });
+        prefetchNet(); // सड़क और अस्पताल की जानकारी गिनती के दौरान ही आ जाए
         if (!e.capped) startAlarm(e, src);
       }
     }
     if (cur === 'home') renderHome();
   }
 
-  // ---------- सेंसर ----------
+  // ---------- सेंसर और GPS ----------
   let hzCount = 0, lastG = 0, motionOn = false, gotMotion = false, gpsWatch = null;
   const loc = new TyloLocation.LocationTracker();
   const chartBuf = [];
   const QK = { vgood: L('q_vgood'), good: L('q_good'), ok: L('q_ok'), weak: L('q_weak') };
+  let gpsWaiters = [];
 
-  // ---------- अनुमतियाँ ----------
-  // स्थिति: wait बाकी, busy जाँच, ok मिली, no नहीं मिली, na इस फोन में नहीं है
-  const perm = { motion: 'wait', gps: 'wait', mic: 'wait', notif: 'wait' };
-  const PST = { wait: [L('pst_wait'), ''], busy: [L('pst_busy'), ''], ok: [L('pst_ok'), 'ok'], no: [L('pst_no'), 'no'], na: [L('pst_na'), 'na'] };
-  const PID = { motion: 'stMotion', gps: 'stGps', mic: 'stMic', notif: 'stNotif' };
-  const PMSG = { motion: 'pMotionS', gps: 'pGpsS', mic: 'pMicS', notif: 'pNotifS' };
-  function setPerm(k, st, msgKey, msgVars) {
-    perm[k] = st;
-    const el = $(PID[k]); setT(el, PST[st][0]); el.className = 'pst ' + PST[st][1];
-    if (msgKey !== undefined) setT($(PMSG[k]), msgKey, msgVars);
-    const ready = permReady();
-    $('permGo').disabled = !ready;
-    setT($('permGoS'), ready ? L('perm_go_ready') : L('perm_go_wait'));
-  }
-  function permReady() { return perm.motion === 'ok' && perm.gps === 'ok'; }
-
-  // क. सेंसर: Android अनुमति नहीं पूछता, इसलिए "मिली" तभी जब 2 सेकंड में असली डेटा आए
+  // सेंसर: Android अनुमति नहीं पूछता, इसलिए "मिली" तभी जब 2 सेकंड में असली डेटा आए
   function startMotion() {
     if (!motionOn) { window.addEventListener('devicemotion', onMotion); motionOn = true; }
     return new Promise((res) => {
@@ -280,43 +321,34 @@
       }, 100);
     });
   }
-  $('pMotion').onclick = async () => {
-    if (typeof DeviceMotionEvent === 'undefined') { setPerm('motion', 'na', L('m_motion_na')); return; }
-    setPerm('motion', 'busy', L('m_motion_wait'));
-    // iPhone (और नए Chrome) में requestPermission होता है; "मिली" फिर भी तभी, जब असली डेटा आए
-    let refused = false;
-    try {
-      if (typeof DeviceMotionEvent.requestPermission === 'function') refused = (await DeviceMotionEvent.requestPermission()) !== 'granted';
-    } catch (e) { refused = true; }
-    const ok = await startMotion();
-    if (ok) { setPerm('motion', 'ok', L('m_motion_ok')); log('perm', L('ev_perm_motion')); }
-    else if (refused) setPerm('motion', 'no', L('m_motion_refused'));
-    else setPerm('motion', 'na', L('m_motion_nodata'));
-  };
-
-  // ख. लोकेशन: सबसे ऊँची सटीकता
+  // लोकेशन: सबसे ऊँची सटीकता। waiter को पहली रीडिंग (ok) या मनाही (no) बताई जाती है।
   function startGps() {
     if (gpsWatch != null || !navigator.geolocation) return;
     try {
       gpsWatch = navigator.geolocation.watchPosition(onFix, (err) => {
-        if (err.code === 1) { setPerm('gps', 'no', L('m_gps_denied')); try { navigator.geolocation.clearWatch(gpsWatch); } catch (e) {} gpsWatch = null; }
-        else if (perm.gps !== 'ok') setT($('pGpsS'), L('m_gps_slow'));
+        if (err.code === 1) {
+          try { navigator.geolocation.clearWatch(gpsWatch); } catch (e) {}
+          gpsWatch = null;
+          resolveGps('no');
+        } else resolveGps('ok'); // अनुमति मिली, पर अभी रीडिंग नहीं (समय-सीमा या सिग्नल नहीं)
       }, { enableHighAccuracy: true, maximumAge: 0, timeout: 20000 });
-    } catch (e) { setPerm('gps', 'na', L('m_gps_na')); }
+    } catch (e) { resolveGps('na'); }
   }
-  $('pGps').onclick = () => {
-    if (!navigator.geolocation) { setPerm('gps', 'na', L('m_gps_na')); return; }
-    setPerm('gps', 'busy', L('m_gps_search'));
-    startGps();
-  };
+  function resolveGps(st) { const w = gpsWaiters; gpsWaiters = []; w.forEach((f) => f(st)); }
+  let lastRoadAt = 0, curRoad = null;
   function onFix(p) {
     const c = p.coords;
     const r = loc.add({ lat: c.latitude, lon: c.longitude, acc: c.accuracy, speed: c.speed, t: Date.now() });
+    resolveGps('ok');
+    if (perm.gps !== 'ok') setPerm('gps', 'ok');
     if (!r.accepted) { if (r.reason === 'छलांग') log('gps', L('ev_gps_jump'), { v: r.impliedKmh }); return; }
     const v = loc.speedKmh(Date.now());
     $('kSpeed').textContent = v == null ? '–' : Math.round(v);
-    if (perm.gps !== 'ok') log('perm', L('ev_perm_gps'));
-    setPerm('gps', 'ok', L('m_gps_ok'), { acc: Math.round(c.accuracy), q: { k: QK[TyloLocation.qualityLevel(c.accuracy)] }, dp: TyloDigipin.encode(c.latitude, c.longitude) || '–' });
+    // यात्रा के दौरान सड़क का नाम: 60 सेकंड में अधिकतम एक बार (Nominatim की उपयोग-नीति)
+    if ((tripOn || guardOn) && Date.now() - lastRoadAt >= 60000 && c.accuracy <= 100) {
+      lastRoadAt = Date.now();
+      RC.road(c.latitude, c.longitude, lang).then((info) => { if (info) { curRoad = info; updateRoadLine(); } });
+    }
     if (cur === 'guard') updateGpsLine();
     if (cur === 'home') renderHome();
   }
@@ -327,74 +359,167 @@
     if (s.rejected) parts.push([L('gps_rej'), { n: s.rejected }]);
     setParts($('gpsQ'), parts);
   }
+  function updateRoadLine() {
+    const el = $('roadNow');
+    if (!curRoad || !curRoad.short) { el.hidden = true; return; }
+    el.hidden = false; setT(el, L('road_now'), { r: curRoad.short });
+  }
 
-  // ग. माइक: केवल अनुमति लेना, मिलते ही तुरंत बंद
-  $('pMic').onclick = async () => {
-    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) { setPerm('mic', 'na', L('m_mic_na')); return; }
-    setPerm('mic', 'busy', null);
-    try {
-      const st = await navigator.mediaDevices.getUserMedia({ audio: true });
-      st.getTracks().forEach((x) => x.stop()); // तुरंत बंद, कुछ रिकॉर्ड नहीं
-      setPerm('mic', 'ok', L('m_mic_ok'));
-    } catch (e) {
-      if (e && e.name === 'NotFoundError') setPerm('mic', 'na', L('m_mic_none'));
-      else setPerm('mic', 'no', L('m_mic_no'));
+  // ---------- अनुमतियाँ: बीच स्क्रीन पर एक-एक कार्ड, केवल "अनुमति दें" ----------
+  // स्थिति: wait बाकी, busy जाँच, ok मिली, no मना, na इस फोन में नहीं है
+  const PERMS = ['gps', 'motion', 'mic', 'notif'];
+  const REQUIRED = { gps: true, motion: true };
+  const perm = { gps: 'wait', motion: 'wait', mic: 'wait', notif: 'wait' };
+  const PST = { wait: [L('pst_wait'), ''], busy: [L('pst_busy'), ''], ok: [L('pst_ok'), 'ok'], no: [L('pst_no'), 'no'], na: [L('pst_na'), 'na'] };
+  const PID = { gps: 'stGps', motion: 'stMotion', mic: 'stMic', notif: 'stNotif' };
+  const PK = {
+    gps: { h: L('p_gps_h'), why: L('p_gps_why'), need: L('p_gps_need'), na: L('p_gps_na'), name: L('p_gps_name'), ios: 'Settings › Privacy & Security › Location Services › Safari Websites › "While Using the App"' },
+    motion: { h: L('p_motion_h'), why: L('p_motion_why'), need: L('p_motion_need'), na: L('p_motion_na'), name: L('p_motion_name'), ios: 'Settings › Apps › Safari › "Motion & Orientation Access"' },
+    mic: { h: L('p_mic_h'), why: L('p_mic_why'), need: L('p_mic_need'), na: L('p_mic_na'), name: L('p_mic_name'), ios: 'Settings › Apps › Safari › Microphone › "Allow"' },
+    notif: { h: L('p_notif_h'), why: L('p_notif_why'), need: L('p_notif_need'), na: L('p_notif_na'), name: L('p_notif_name'), ios: L('how_iphone_notif') },
+  };
+  const ICON = {
+    gps: '<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+    motion: '<rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M2.5 8c-1 2.6-1 5.4 0 8M21.5 8c1 2.6 1 5.4 0 8"/><path d="M11 18.5h2"/>',
+    mic: '<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7"/>',
+    notif: '<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4z"/><path d="M10 20.5a2 2 0 0 0 4 0"/>',
+  };
+  function setPerm(k, st) {
+    perm[k] = st;
+    const el = $(PID[k]); setT(el, PST[st][0]); el.className = 'pst ' + PST[st][1];
+    const fb = document.querySelector(`[data-fix="${k}"]`); if (fb) fb.hidden = st === 'ok';
+    if (cur === 'home') renderHome();
+  }
+  function permReady() { return perm.gps === 'ok' && perm.motion === 'ok'; }
+
+  // हर अनुमति माँगने का तरीका; लौटाता है ok / no / na
+  const REQ = {
+    gps() {
+      if (!navigator.geolocation) return Promise.resolve('na');
+      return new Promise((res) => {
+        gpsWaiters.push(res);
+        if (gpsWatch == null) startGps();
+        // अनुमति पहले से हो पर रीडिंग देर से आए, तब भी आगे बढ़ें
+        try {
+          if (navigator.permissions && navigator.permissions.query) {
+            navigator.permissions.query({ name: 'geolocation' }).then((s) => {
+              if (s.state === 'granted') resolveGps('ok');
+              s.onchange = () => { if (s.state === 'granted') resolveGps('ok'); else if (s.state === 'denied') resolveGps('no'); };
+            }).catch(() => {});
+          }
+        } catch (e) {}
+      });
+    },
+    async motion() {
+      if (typeof DeviceMotionEvent === 'undefined') return 'na';
+      // iPhone (और कुछ नए ब्राउज़र) में requestPermission होता है; "मिली" फिर भी तभी, जब असली डेटा आए
+      let refused = false;
+      try {
+        if (typeof DeviceMotionEvent.requestPermission === 'function') refused = (await DeviceMotionEvent.requestPermission()) !== 'granted';
+      } catch (e) { refused = true; }
+      if (await startMotion()) return 'ok';
+      return refused ? 'no' : 'na';
+    },
+    async mic() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'na';
+      try {
+        const st = await navigator.mediaDevices.getUserMedia({ audio: true });
+        st.getTracks().forEach((x) => x.stop()); // तुरंत बंद, कुछ रिकॉर्ड नहीं
+        return 'ok';
+      } catch (e) { return e && e.name === 'NotFoundError' ? 'na' : 'no'; }
+    },
+    async notif() {
+      if (typeof window.Notification !== 'function') return 'na';
+      try { return (await Notification.requestPermission()) === 'granted' ? 'ok' : 'no'; } catch (e) { return 'no'; }
+    },
+  };
+
+  // बिना पूछे जाँच (ऐप खुलते समय): जो पहले से मिली हैं, उनके कार्ड नहीं आते
+  let permsChecked = false;
+  async function silentChecks() {
+    const q = async (name) => { try { return navigator.permissions && navigator.permissions.query ? (await navigator.permissions.query({ name })).state : null; } catch (e) { return null; } };
+    if (!navigator.geolocation) setPerm('gps', 'na');
+    else {
+      const g = await q('geolocation');
+      if (g === 'granted') { setPerm('gps', 'ok'); startGps(); } else if (g === 'denied') setPerm('gps', 'no');
     }
-  };
-
-  // घ. सूचनाएँ (वैकल्पिक)
-  $('pNotif').onclick = async () => {
-    if (typeof window.Notification !== 'function') { setPerm('notif', 'na', L('m_notif_na')); return; }
-    try {
-      const r = await Notification.requestPermission();
-      if (r === 'granted') setPerm('notif', 'ok', L('m_notif_ok')); else setPerm('notif', 'no', L('m_notif_no'));
-    } catch (e) { setPerm('notif', 'no', L('m_notif_no')); }
-  };
-  function notify(text) {
-    try {
-      if (typeof window.Notification !== 'function' || Notification.permission !== 'granted') return;
-      const opt = { body: text, icon: 'icon.svg', tag: 'tylo-alarm', lang };
-      if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then((r) => r.showNotification(t('brand'), opt)).catch(() => {});
-      else new Notification(t('brand'), opt);
-    } catch (e) { /* कुछ फोन में सीधी सूचना नहीं बनती */ }
+    if (typeof DeviceMotionEvent === 'undefined') setPerm('motion', 'na');
+    else if (await startMotion()) setPerm('motion', 'ok');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) setPerm('mic', 'na');
+    else { const m = await q('microphone'); if (m === 'granted') setPerm('mic', 'ok'); else if (m === 'denied') setPerm('mic', 'no'); }
+    if (typeof window.Notification !== 'function') setPerm('notif', 'na');
+    else if (Notification.permission === 'granted') setPerm('notif', 'ok');
+    else if (Notification.permission === 'denied') setPerm('notif', 'no');
+    permsChecked = true;
   }
+  const silentP = silentChecks().catch(() => { permsChecked = true; });
 
-  // आगे बढ़ना: demo = true हो तो "डेमो मोड"
-  let demoMode = false;
-  function leavePerm(demo) {
-    demoMode = !!demo;
-    $('demoBadge').hidden = !demoMode;
-    if (demoMode) log('demo', L('ev_demo'));
-    else store.set('permsOk', true);
-    go('home');
+  // कार्डों का क्रम: (1) लोकेशन (2) सेंसर (3) माइक (4) सूचनाएँ
+  let flow = null;
+  async function beginPerms() {
+    await silentP;
+    if (!demoMode) startPermFlow();
+    renderHome();
   }
-  $('permGo').onclick = () => { if (permReady()) leavePerm(false); };
-  $('permDemo').onclick = () => leavePerm(true);
-
-  // अगली बार: अनुमतियाँ पहले से मिली हों तो यह स्क्रीन छोड़कर सीधे होम
-  let autoSkip = false;
-  async function autoPerms() {
-    if (!store.get('permsOk', false)) return false;
-    if (!navigator.geolocation || typeof DeviceMotionEvent === 'undefined') return false;
-    try {
-      if (navigator.permissions && navigator.permissions.query) {
-        const g = await navigator.permissions.query({ name: 'geolocation' });
-        if (g.state !== 'granted') return false;
-      }
-    } catch (e) { /* Permissions API न हो तो सहेजी बात पर भरोसा */ }
-    // सेंसर बिना पूछे 2 सेकंड में डेटा दे, तभी स्क्रीन छोड़ें (iPhone में हर बार पूछना पड़ता है)
-    if (!(await startMotion())) return false;
-    setPerm('motion', 'ok', L('m_motion_ok'));
-    startGps();
-    try {
-      if (navigator.permissions && navigator.permissions.query) {
-        const m = await navigator.permissions.query({ name: 'microphone' });
-        if (m.state === 'granted') setPerm('mic', 'ok', L('m_already'));
-      }
-    } catch (e) {}
-    if (typeof window.Notification === 'function' && Notification.permission === 'granted') setPerm('notif', 'ok', L('m_already'));
-    return true;
+  function startPermFlow() {
+    // ज़रूरी: जब तक न मिले; वैकल्पिक: केवल अगर कभी पूछा न गया हो (मना हो चुकी हो तो होम पर चेतावनी)
+    const queue = PERMS.filter((k) => (REQUIRED[k] ? perm[k] !== 'ok' : perm[k] === 'wait'));
+    if (!queue.length) { closeFlow(); return; }
+    flow = { queue, i: 0, mode: 'ask', fix: false };
+    $('permModal').hidden = false;
+    renderPerm();
   }
+  /** होम की चेतावनी या अनुमति-स्क्रीन से एक अनुमति ठीक करना */
+  function openFix(k) {
+    flow = { queue: [k], i: 0, mode: perm[k] === 'no' ? 'denied' : perm[k] === 'na' ? 'na' : 'ask', fix: true };
+    $('permModal').hidden = false;
+    renderPerm();
+  }
+  function closeFlow() {
+    flow = null; $('permModal').hidden = true; renderHome();
+  }
+  function renderPerm() {
+    if (!flow) return;
+    const k = flow.queue[flow.i], P = PK[k], m = flow.mode;
+    $('pmStep').textContent = flow.fix ? '' : t('pm_step', { i: flow.i + 1, n: flow.queue.length });
+    $('pmIcon').innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${ICON[k]}</svg>`;
+    setT($('pmTitle'), P.h);
+    setT($('pmWhy'), P.why);
+    $('pmAllow').hidden = m !== 'ask';
+    $('pmBusy').hidden = m !== 'busy';
+    if (m === 'busy') setT($('pmBusy'), k === 'gps' ? L('pm_gps_wait') : L('pm_busy'));
+    $('pmDenied').hidden = !(m === 'denied' || m === 'na');
+    if (m === 'denied' || m === 'na') {
+      setT($('pmDeniedWhy'), m === 'na' ? P.na : P.need);
+      const nm = { k: P.name };
+      setT($('pmHowA'), L('how_android'), { p: nm });
+      if (k === 'notif') setT($('pmHowI'), L('how_iphone_notif'));
+      else setT($('pmHowI'), L('how_iphone'), { s: P.ios });
+      setT($('pmHowP'), L('how_pc'), { p: nm });
+    }
+    $('pmContinue').hidden = !(!REQUIRED[k] && !flow.fix && (m === 'denied' || m === 'na'));
+    $('pmClose').hidden = !(flow.fix && (!REQUIRED[k] || demoMode || perm[k] === 'ok'));
+  }
+  async function askPerm() {
+    if (!flow) return;
+    const f = flow, k = f.queue[f.i];
+    f.mode = 'busy'; renderPerm();
+    const st = await REQ[k]();
+    if (flow !== f) return;
+    setPerm(k, st);
+    if (st === 'ok') { log('perm', L('ev_perm_ok'), { p: { k: PK[k].name } }); nextPerm(); }
+    else { f.mode = st === 'na' ? 'na' : 'denied'; renderPerm(); }
+  }
+  function nextPerm() {
+    if (!flow) return;
+    flow.i++; flow.mode = 'ask';
+    if (flow.i >= flow.queue.length) closeFlow(); else renderPerm();
+  }
+  $('pmAllow').onclick = askPerm;
+  $('pmRecheck').onclick = askPerm;
+  $('pmContinue').onclick = nextPerm;
+  $('pmClose').onclick = closeFlow;
+  document.querySelectorAll('[data-fix]').forEach((b) => (b.onclick = () => openFix(b.dataset.fix)));
 
   function onMotion(ev) {
     const a = ev.accelerationIncludingGravity; if (!a || a.x == null) return;
@@ -409,8 +534,8 @@
   }
   setInterval(() => {
     if (!playing) { $('kHz').textContent = hzCount || '–'; $('kG').textContent = lastG ? lastG.toFixed(2) : '–'; }
-    hzCount = 0; drawChart();
-    if (cur === 'guard') { updateGpsLine(); if (!playing) { const v = loc.speedKmh(Date.now()); $('kSpeed').textContent = v == null ? '–' : Math.round(v); } }
+    hzCount = 0;
+    if (cur === 'guard') { drawChart(); updateGpsLine(); if (!playing) { const v = loc.speedKmh(Date.now()); $('kSpeed').textContent = v == null ? '–' : Math.round(v); } }
     if (cur === 'home') renderHome();
   }, 1000);
   const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
@@ -501,6 +626,7 @@
   }
   function replay(name) { if (!alarm) { if (cur !== 'guard') go('guard'); playTrace(name, 3000); } }
   document.querySelectorAll('[data-replay]').forEach((b) => (b.onclick = () => replay(b.dataset.replay)));
+  let lastRunAll = false;
   $('runAll').onclick = () => {
     const rows = ['bike_crash_freefall', 'bike_pothole'].map((n) => {
       const r = runTrace(n); if (!r) return '';
@@ -511,20 +637,28 @@
     $('resT').innerHTML = `<tr><td><b>${esc(t('th_trace'))}</b></td><td><b>${esc(t('th_exp'))}</b></td><td><b>${esc(t('th_got'))}</b></td><td></td></tr>` + rows.join('');
     lastRunAll = true;
   };
-  let lastRunAll = false;
 
-  // ---------- अलार्म ----------
+  // ---------- आवाज़, कंपन और बोलकर चेतावनी ----------
   let alarm = null, actx = null, vibWarned = false;
   function unlockAudio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
-  function beep() {
-    try { if (actx) { const o = actx.createOscillator(), g = actx.createGain(); o.frequency.value = 880; g.gain.value = 0.25; o.connect(g); g.connect(actx.destination); o.start(); o.stop(actx.currentTime + 0.35); } } catch (e) {}
+  function tone(freq, start, dur, vol) {
+    try {
+      if (!actx) return;
+      const o = actx.createOscillator(), g = actx.createGain();
+      o.type = 'square'; o.frequency.value = freq; g.gain.value = vol;
+      o.connect(g); g.connect(actx.destination);
+      o.start(actx.currentTime + start); o.stop(actx.currentTime + start + dur);
+    } catch (e) {}
+  }
+  function vibrate(pattern) {
     try {
       // ब्राउज़र पहली बार छूने से पहले कंपन रोकता है; तब कोशिश ही न करें
       const touched = !navigator.userActivation || navigator.userActivation.hasBeenActive;
-      if (navigator.vibrate) { if (touched) navigator.vibrate([400]); }
+      if (navigator.vibrate) { if (touched) navigator.vibrate(pattern); }
       else if (!vibWarned) { vibWarned = true; toast(L('vibrate_na')); }
     } catch (e) {}
   }
+  function beep() { tone(880, 0, 0.35, 0.25); vibrate([400]); }
   // बोलकर चेतावनी: उस भाषा की आवाज़ फोन में न हो तो चुपचाप छोड़ देना
   let voices = [];
   function loadVoices() { try { voices = window.speechSynthesis ? speechSynthesis.getVoices() : []; } catch (e) { voices = []; } }
@@ -543,17 +677,27 @@
     } catch (e) { /* आवाज़ न चले तो भी अलार्म चलता रहे */ }
   }
   function stopSpeak() { try { if (window.speechSynthesis) speechSynthesis.cancel(); } catch (e) {} }
+  // फोन की सूचना: service worker से (लॉक-स्क्रीन पर भी दिखती है), न हो तो सीधी
+  function notify(title, text, opts) {
+    try {
+      if (typeof window.Notification !== 'function' || Notification.permission !== 'granted') return;
+      const opt = Object.assign({ body: text, icon: 'icon.svg', badge: 'icon.svg', tag: 'tylo-alarm', lang }, opts || {});
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) navigator.serviceWorker.ready.then((r) => r.showNotification(title, opt)).catch(() => {});
+      else new Notification(title, opt);
+    } catch (e) { /* कुछ फोन में सीधी सूचना नहीं बनती */ }
+  }
 
+  // ---------- अलार्म ----------
   function startAlarm(e, src) {
     if (alarm) return;
     alarm = { e, src, left: e.countdown, startedAt: Date.now(), impactWall: Date.now() - (e.t - e.impactT) };
-    const parts = [[e.vehicle === 'car' ? L('veh_car') : L('veh_bike')], [L('why_g'), { g: e.peakG }], [L('why_tilt'), { d: e.tiltDeg }], [L('why_sev'), { s: sevOf(e) }]];
+    const parts = [[vehKey(e.vehicle)], [L('why_g'), { g: e.peakG }], [L('why_tilt'), { d: e.tiltDeg }], [L('why_sev'), { s: sevOf(e) }]];
     if (e.still) parts.push([L('why_still')]);
     setParts($('alarmWhy'), parts);
     $('count').textContent = alarm.left; go('alarm'); beep();
     speak(t('alarm_speak', { n: alarm.left }));
     if (auto) setT($('listenS'), L('listen_say')); else listen();
-    notify(t('notif_alarm', { n: alarm.left }));
+    if (!auto) notify(t('splash_word'), t('notif_alarm', { n: alarm.left }), { requireInteraction: true, vibrate: [400, 200, 400] });
     alarm.timer = setInterval(() => {
       if (!alarm) return;
       alarm.left -= 1; $('count').textContent = Math.max(0, alarm.left); beep();
@@ -568,13 +712,13 @@
   }
   $('sendNow').onclick = () => finishAlarm('user_send');
   function finishAlarm(why) {
-    if (!alarm) { buildHelp(null); go('help'); return; }
+    if (!alarm) { buildHelp(null, null, 'sos', false); go('help'); return; }
     stopAlarm();
     const a = alarm; alarm = null; det = newDetector();
     const secs = ((Date.now() - a.impactWall) / 1000).toFixed(1);
-    buildHelp(a.e, a.src);
+    buildHelp(a.e, a.src, why === 'timeout' ? 'crash_auto' : 'crash_now', true);
     log('alert', why === 'timeout' ? L('ev_alert_to') : L('ev_alert_user'), { s: secs }, { secondsFromImpact: +secs });
-    go('help');
+    openRvMode();
   }
   // आवाज़ से रद्द: चुनी भाषा के शब्द, और ok / okay / cancel हर भाषा में
   function cancelRegex() {
@@ -600,52 +744,118 @@
     } catch (e) { setT($('listenS'), L('listen_na')); }
   }
 
-  // ---------- मदद-संदेश (चुनी भाषा में, नीचे एक अंग्रेज़ी पंक्ति) ----------
+  // ---------- मदद-संदेश ----------
   let lastMsg = '', lastHelp = null;
+  const RCK = { nh: L('rc_nh'), expressway: L('rc_expressway'), sh: L('rc_sh'), normal: L('rc_normal') };
   // दुर्घटना की जगह: src/location.js से (10 सेकंड की सबसे सटीक रीडिंग, या रुकी गाड़ी पर औसत)
   function where() {
     const c = loc.crashLocation(Date.now());
-    if (!c) return { lat: DEMO_LOC.lat, lon: DEMO_LOC.lon, acc: null, note: [L('msg_demo_loc')] };
+    if (!c) return { lat: DEMO_LOC.lat, lon: DEMO_LOC.lon, acc: null, demo: true, note: [L('msg_demo_loc')] };
     const s = Math.round(c.ageS);
     let note = null;
     if (c.method === 'weak') note = [L('msg_weak'), { s }];
     else if (!c.fresh) note = [L('msg_stale'), { s }];
     return { lat: c.lat, lon: c.lon, acc: c.acc, note };
   }
-  function buildHelp(e, src) {
-    lastHelp = { e, src, L: where(), when: new Date() };
-    renderHelp();
+  /** दुर्घटना पहचानते ही सड़क और अस्पताल पूछ लेना (नतीजा cache में रहता है) */
+  function prefetchNet() {
+    const P = where();
+    RC.road(P.lat, P.lon, lang);
+    RC.hospitals(P.lat, P.lon, lang);
   }
-  function renderHelp() {
-    const { e, src, when } = lastHelp, P = lastHelp.L;
+  /**
+   * kind: crash_auto (गिनती पूरी), crash_now ("अभी मदद भेजें"), sos (खुद दबाया)
+   * net: सड़क और अस्पताल इंटरनेट से पूछने हैं या नहीं
+   */
+  function buildHelp(e, src, kind, net) {
+    const h = lastHelp = { e, src, kind, net, auto: !!auto, L: where(), when: new Date(), road: undefined, hosp: undefined };
+    renderHelp();
+    if (!net) return;
+    RC.road(h.L.lat, h.L.lon, lang).then((info) => { if (lastHelp === h) { h.road = info; renderHelp(); fillRv(); } });
+    RC.hospitals(h.L.lat, h.L.lon, lang).then((list) => { if (lastHelp === h) { h.hosp = list; renderHosp(); } });
+  }
+  function refetchRoad() {
+    const h = lastHelp; if (!h || !h.net) return;
+    RC.road(h.L.lat, h.L.lon, lang).then((info) => { if (lastHelp === h && info) { h.road = info; renderHelp(); fillRv(); } });
+  }
+  const isTestMsg = (h) => demoMode || h.auto || (h.kind !== 'sos' && !!h.src && h.src.k !== 'src_real');
+  const roadCls = () => (lastHelp && lastHelp.road ? lastHelp.road.cls : curRoad ? curRoad.cls : 'unknown');
+  function composeMsg(h) {
+    const P = h.L, e = h.e;
     const dp = TyloDigipin.encode(P.lat, P.lon) || '–';
     const url = `https://maps.google.com/?q=${P.lat.toFixed(6)},${P.lon.toFixed(6)}`;
     const name = profile.name || t('msg_user');
-    const isTest = src && !(src.k === 'src_real');
-    const lines = [
-      t('msg_title', { name }),
-      t('msg_time', { t: fmtDateTime(when) }),
-      t('msg_place', { url }),
-    ];
+    const place = h.road && h.road.place ? h.road.place : '';
+    const lines = [];
+    const test = isTestMsg(h);
+    if (test) lines.push(t('msg_test_hdr'));
+    if (h.kind === 'sos') lines.push(t('msg_sos_open', { name }));
+    else if (h.kind === 'crash_now') lines.push(t('msg_crash_now', { name }));
+    else lines.push(t('msg_crash', { name, n: e ? e.countdown : 15 }));
+    lines.push(t('msg_where', { p: place || t('msg_where_na') }));
+    lines.push(t('msg_map', { url }));
     if (P.note) lines.push(t(P.note[0], P.note[1]));
-    lines.push('DIGIPIN: ' + dp);
-    lines.push(P.acc != null ? t('msg_acc', { m: Math.round(P.acc) }) : t('msg_acc_unknown'));
-    if (e) lines.push(t('msg_vehicle', { v: { k: e.vehicle === 'car' ? L('veh_car') : L('veh_bike') }, sp: e.speedBefore == null ? t('msg_unknown') : Math.round(e.speedBefore) + ' km/h', sev: sevOf(e) }));
-    else lines.push(t('msg_sos'));
-    if (profile.blood) lines.push(t('msg_blood', { b: profile.blood }));
-    lines.push(t('msg_call'));
-    lines.push(t('msg_sign') + (isTest ? ' ' + t('msg_test') : ''));
-    if (lang !== 'en') lines.push('', I.fill(I.EN_LINE, { name: profile.name || I.t('en', 'msg_user'), url, dp }, 'en'));
-    lastMsg = lines.join('\n');
+    lines.push(P.acc != null ? t('msg_dp', { dp, m: Math.round(P.acc) }) : t('msg_dp_na', { dp }));
+    lines.push(t('msg_time', { t: fmtDateTime(h.when) }));
+    const v = { k: vehKey(e ? e.vehicle : profile.vehicle) };
+    lines.push(profile.fuel ? t('msg_veh_f', { v, p: profile.people, f: { k: FUEL[profile.fuel] } }) : t('msg_veh', { v, p: profile.people }));
+    lines.push(t('msg_med', { b: profile.blood || t('msg_unknown'), m: profile.med || t('rv_none') }));
+    lines.push(h.kind === 'sos' ? t('msg_ask_sos') : t('msg_ask'));
+    // नीचे पूरा अंग्रेज़ी पैराग्राफ, ताकि दूसरी भाषा वाला संपर्क भी समझ सके
+    if (lang !== 'en') {
+      const en = I.fill(I.EN_MSG[h.kind], { name: profile.name || I.t('en', 'msg_user'), place: place || I.EN_MSG.place_na, url, dp }, 'en');
+      lines.push('', (test ? I.EN_MSG.test + ' ' : '') + en);
+    }
+    return lines.join('\n');
+  }
+  function renderHelp() {
+    const h = lastHelp; if (!h) return;
+    lastMsg = composeMsg(h);
     $('msg').textContent = lastMsg;
+    const hr = $('helpRoad');
+    if (!h.net) setT(hr, null);
+    else if (h.road === undefined) setT(hr, L('help_road_wait'));
+    else if (!h.road) setT(hr, L('help_road_na'));
+    else setT(hr, L('help_road'), { r: h.road.short || h.road.place, c: { k: RCK[h.road.cls] || L('rc_normal') } });
     const cs = profile.contacts.filter((c) => c.p);
     $('helpContacts').innerHTML = cs.length
       ? cs.map((c) => `<div class="grid2"><a class="btn line small" href="sms:${encodeURIComponent(telOf(c.p))}?body=${encodeURIComponent(lastMsg)}">${esc(t('sms_to', { n: c.n || c.p }))}</a><a class="btn line small" href="tel:${encodeURIComponent(telOf(c.p))}">${esc(t('call_to', { n: c.n || c.p }))}</a></div>`).join('')
       : `<p class="muted">${esc(t('no_contacts'))}</p>`;
+    renderLines();
+    renderHosp();
     // 500 मीटर के डेमो रक्षक: बीटा में नकली
     $('resp').innerHTML = ['A', 'B', 'C'].map((x, i) => `<p>• ${esc(t('resp_line', { name: t('resp_name', { x }), d: [180, 320, 470][i] }))}</p>`).join('');
   }
-  $('smsAll').onclick = () => {
+  /** सड़क के हिसाब से आपात नंबर (src/helplines.js): राष्ट्रीय राजमार्ग पर 1033 सबसे ऊपर */
+  function renderLines() {
+    const cls = roadCls();
+    const html = HL.forRoadClass(cls).map((id) => {
+      const h = HL.HELPLINES[id];
+      const color = id === '1033' ? 'amber' : id === '108' ? 'main' : 'dark';
+      return `<div class="hl"><a class="btn ${color}" href="tel:${h.num}">${esc(t(h.key))}</a>${id === '112' ? `<p class="muted small">${esc(t('els_note'))}</p>` : ''}</div>`;
+    }).join('') + (cls === 'expressway' ? `<p class="note">${esc(t('expwy_note'))}</p>` : '');
+    document.querySelectorAll('.hlbox').forEach((b) => (b.innerHTML = html));
+  }
+  /** नज़दीकी अस्पताल (OpenStreetMap, Overpass): सबसे पास के 3 */
+  function renderHosp() {
+    const h = lastHelp;
+    let inner;
+    if (!h || !h.net) inner = null;
+    else if (h.hosp === undefined) inner = `<p class="muted">${esc(t('hosp_wait'))}</p>`;
+    else if (h.hosp === null) inner = `<p class="muted">${esc(t('hosp_fail'))}</p>`;
+    else if (!h.hosp.length) inner = `<p class="muted">${esc(t('hosp_none'))}</p>`;
+    else inner = h.hosp.map((x) => {
+      const tel = RD.telHref(x.phone);
+      const route = `https://www.google.com/maps/dir/?api=1&destination=${x.lat.toFixed(6)},${x.lon.toFixed(6)}`;
+      return `<div class="hosp"><b>${esc(x.name || t('hosp_noname'))}</b><span class="muted">${esc(t('hosp_dist', { d: (x.dist / 1000).toFixed(1) }))}${x.emergency ? ' · ' + esc(t('hosp_er')) : ''}</span>` +
+        `<div class="grid2">${tel ? `<a class="btn dark small" href="${esc(tel)}">${esc(t('hosp_call'))}</a>` : ''}<a class="btn line small" href="${esc(route)}" target="_blank" rel="noopener">${esc(t('hosp_route'))}</a></div></div>`;
+    }).join('');
+    document.querySelectorAll('.hospcard').forEach((c) => {
+      c.hidden = inner == null;
+      if (inner != null) c.innerHTML = `<h3>${esc(t('hosp_h'))}</h3>${inner}<p class="muted small">${esc(t('hosp_note'))}</p><p class="credit">${esc(t('osm_credit'))}</p>`;
+    });
+  }
+  $('smsAll').onclick = $('rvSms').onclick = () => {
     if (auto) { toast(L('demo_blocked')); return; }
     const nums = profile.contacts.filter((c) => c.p).map((c) => telOf(c.p));
     if (!nums.length) { toast(L('need_contacts')); return; }
@@ -657,20 +867,52 @@
     toast(L('share_na'));
     setTimeout(() => { location.href = 'https://wa.me/?text=' + encodeURIComponent(lastMsg); }, 1200);
   };
-  function sos() { unlockAudio(); buildHelp(null); log('sos', L('ev_sos')); go('help'); }
+  function sos() { unlockAudio(); buildHelp(null, null, 'sos', true); log('sos', L('ev_sos')); go('help'); }
   $('sosBtn').onclick = sos;
   $('homeSos').onclick = sos;
 
-  // ---------- राहवीर ----------
+  // ---------- राहवीर: कार्ड, और दुर्घटना के बाद पूरी स्क्रीन वाला मोड ----------
+  let rvActive = false, rvTimer = null, rvAckAt = null;
   function fillRv() {
     $('rvName').textContent = profile.name || t('rv_no_name');
     $('rvBlood').textContent = profile.blood || t('rv_unknown');
     $('rvMed').textContent = profile.med || t('rv_none');
     $('rvContacts').innerHTML = profile.contacts.filter((c) => c.p).slice(0, 2).map((c) => `<a class="btn line small" href="tel:${encodeURIComponent(telOf(c.p))}">${esc(t('rv_family', { n: c.n || c.p }))}</a>`).join('');
+    $('rvRakt').href = HL.LINKS.eraktkosh.url;
+    renderLines();
+    if (rvAckAt) { $('rvAckS').hidden = false; setT($('rvAckS'), L('rv_ack_done'), { t: fmtTime(rvAckAt) }); } else $('rvAckS').hidden = true;
   }
+  // हर 5 सेकंड: कंपन और छोटी तेज़ आवाज़, जब तक कोई "मैं मदद कर रहा/रही हूँ" न दबाए
+  function rvPulse() { tone(1200, 0, 0.18, 0.6); tone(1600, 0.22, 0.18, 0.6); vibrate([300, 120, 300]); }
+  function stopRvPulse() { clearInterval(rvTimer); rvTimer = null; }
+  function openRvMode() {
+    rvActive = true; rvAckAt = null;
+    body.classList.add('rvmode');
+    go('rv');
+    stopRvPulse(); rvPulse(); rvTimer = setInterval(rvPulse, 5000);
+    wake();
+    log('rv', L('ev_rv_open'));
+    if (!auto) {
+      notify(t('rv_notif_title'), t('rv_notif_body', { name: profile.name || t('rv_no_name'), b: profile.blood || t('rv_unknown') }),
+        { tag: 'tylo-rv', renotify: true, requireInteraction: true, vibrate: [500, 200, 500, 200, 500] });
+    }
+  }
+  function exitRvMode(keepActive) {
+    body.classList.remove('rvmode');
+    if (!keepActive) { rvActive = false; stopRvPulse(); }
+  }
+  $('rvAck').onclick = () => {
+    stopRvPulse();
+    if (!rvAckAt) { rvAckAt = new Date(); log('rv_ack', L('ev_rv_ack'), { t: fmtTime(rvAckAt) }); }
+    fillRv();
+  };
+  $('rvMsg').onclick = () => { exitRvMode(true); go('help'); };
+  $('openRv').onclick = () => { if (rvActive) body.classList.add('rvmode'); go('rv'); };
+  $('rvExit').onclick = () => { exitRvMode(false); go('home'); };
   $('rvBtn').onclick = () => go('rv');
 
-  // ---------- होम: स्थिति-कार्ड ----------
+  // ---------- होम: स्थिति-कार्ड और पीली चेतावनियाँ ----------
+  let warnHtml = '';
   function renderHome() {
     setT($('hsGuard'), guardOn ? L('guard_on') : L('guard_off'));
     const s = loc.stats(Date.now());
@@ -678,6 +920,19 @@
     else setT($('hsGps'), L('gps_short'), { m: Math.round(s.acc), q: { k: QK[s.level] } });
     setT($('hsContacts'), L('contacts_n'), { n: profile.contacts.filter((c) => c.p).length });
     setT($('hsMode'), demoMode ? L('mode_demo') : L('mode_real'));
+    const w = [];
+    if (permsChecked && !demoMode) {
+      if (perm.gps !== 'ok' && perm.gps !== 'wait') w.push([L('warn_gps'), 'gps']);
+      if (perm.motion !== 'ok' && perm.motion !== 'wait') w.push([L('warn_motion'), 'motion']);
+    }
+    if (perm.mic === 'no' || perm.mic === 'na') w.push([L('warn_mic'), 'mic']);
+    if (perm.notif === 'no' || perm.notif === 'na') w.push([L('warn_notif'), 'notif']);
+    if (!profile.contacts.some((c) => c.p)) w.push([L('warn_contacts'), 'setup']);
+    const html = w.map(([k, fix]) => `<div class="warn"><span>${esc(t(k))}</span><button data-warn="${fix}">${esc(t(fix === 'setup' ? L('warn_add') : L('warn_fix')))}</button></div>`).join('');
+    if (html !== warnHtml) {
+      warnHtml = html; $('homeWarn').innerHTML = html;
+      document.querySelectorAll('[data-warn]').forEach((b) => (b.onclick = () => (b.dataset.warn === 'setup' ? go('setup') : openFix(b.dataset.warn))));
+    }
   }
 
   // ---------- यात्रा: स्क्रीन जगाए रखना (Wake Lock) ----------
@@ -688,10 +943,10 @@
     } catch (e) {}
     return false;
   }
-  document.addEventListener('visibilitychange', () => { if (tripOn && document.visibilityState === 'visible') wake(); });
+  document.addEventListener('visibilitychange', () => { if ((tripOn || rvActive) && document.visibilityState === 'visible') wake(); });
   $('tripBtn').onclick = async () => {
     unlockAudio();
-    tripOn = true;
+    tripOn = true; lastRoadAt = 0;
     $('tripCard').hidden = false;
     log('trip', L('ev_trip'));
     go('guard');
@@ -724,17 +979,17 @@
     if (auto) return;
     const A = auto = { stopped: false, t0: Date.now() };
     unlockAudio();
-    document.body.classList.add('autodemo');
+    body.classList.add('autodemo');
     $('demoBar').hidden = false;
     const say = (k) => setT($('demoText'), k);
     const step = async (k, ms) => { if (A.stopped) throw STOP; say(k); await wait(ms, A); };
     try {
       log('autodemo', L('ev_autodemo'));
       if (alarm) { stopAlarm(); alarm = null; }
+      exitRvMode(false); rvAckAt = null;
       det = newDetector();
       go('home'); await step(L('d_intro'), 4000);
       go('guard'); setState('', L('st_rest')); await step(L('d_guard'), 4000);
-      await step(L('d_guard2'), 4000);
       say(L('d_pothole')); await playTrace('bike_pothole', 4000, A); if (A.stopped) throw STOP;
       await step(L('d_pothole_ok'), 4000);
       say(L('d_crash')); await playTrace('bike_crash_freefall', 4000, A); if (A.stopped) throw STOP;
@@ -743,13 +998,16 @@
       await waitFor(() => alarm && alarm.left <= 7, 9000, A);
       say(L('d_alarm2'));
       await waitFor(() => !alarm, 12000, A);
-      if (cur !== 'help') go('help');
+      // गिनती पूरी: राहवीर स्क्रीन अपने-आप पूरी स्क्रीन पर
+      if (cur !== 'rv') openRvMode();
+      await step(L('d_rv'), 4000);
+      $('rvAck').click(); await step(L('d_rv_ack'), 4000);
+      scrollToEl('rvHelper'); await step(L('d_rv2'), 4000);
+      exitRvMode(true); go('help');
       await step(L('d_help'), 4000);
       scrollToEl('msg'); await step(L('d_help_en'), 4000);
-      scrollToEl('helpContactsCard'); await step(L('d_help2'), 4000);
+      scrollToEl('helpLines'); await step(L('d_help2'), 4000);
       scrollToEl('respCard'); await step(L('d_help3'), 4000);
-      go('rv'); await step(L('d_rv'), 4000);
-      scrollToEl('rvHelper'); await step(L('d_rv2'), 4000);
       go('log'); await step(L('d_log'), 4000);
       say(L('d_done'));
       A.seconds = Math.round((Date.now() - A.t0) / 1000);
@@ -763,8 +1021,9 @@
   function endAutoDemo(A) {
     if (auto !== A) return;
     auto = null;
-    document.body.classList.remove('autodemo');
+    body.classList.remove('autodemo');
     $('demoBar').hidden = true;
+    exitRvMode(false);
     window.TYLO_LAST_DEMO_SECONDS = A.seconds || Math.round((Date.now() - A.t0) / 1000);
   }
   function stopAutoDemo() {
@@ -785,31 +1044,33 @@
   renderSetup();
   buildSteps();
   renderLangButtons();
-  setPerm('motion', 'wait'); setPerm('gps', 'wait'); setPerm('mic', 'wait'); setPerm('notif', 'wait');
-  buildHelp(null);
+  PERMS.forEach((k) => setPerm(k, perm[k]));
+  try { if (new URLSearchParams(location.search).get('demo') === '1') setDemo(true); } catch (e) {}
 
-  // स्प्लैश: सड़क वाला एनिमेशन, फिर भाषा (पहली बार), फिर अनुमति या होम
-  const autoP = autoPerms().catch(() => false);
-  autoP.then((skip) => { autoSkip = skip; if (skip && cur === 'perm') go('home'); });
+  // स्प्लैश: सड़क वाला एनिमेशन, फिर भाषा (पहली बार), फिर अनुमति-कार्ड
   (function splash() {
     const el = $('splash');
     let done = false;
     function finish(fast) {
       if (done) return; done = true;
       const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-      document.body.classList.remove('splashing');
+      body.classList.remove('splashing');
       if (fast || reduce) el.remove();
       else { el.classList.add('out'); setTimeout(() => el.remove(), 500); }
+      if (!firstRun) beginPerms();
     }
-    if (!el) return;
+    if (!el) { if (!firstRun) beginPerms(); return; }
     el.addEventListener('click', () => finish(true));
     el.addEventListener('touchstart', () => finish(true), { passive: true });
     setTimeout(() => finish(false), 2500);
   })();
-  go(firstRun ? 'lang' : 'perm');
+  go(firstRun ? 'lang' : 'home');
   // बिना इंटरनेट: https पर (और जाँच के लिए localhost पर) ज़रूरी फ़ाइलें फोन में सहेजना
   try { if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
 
   // ब्राउज़र-जाँच के लिए (कोई असर नहीं)
-  window.TYLO_APP = { go, setLang, runAutoDemo, stopAutoDemo, normPhone, cancelRegex, state: () => ({ cur, lang, auto: !!auto, alarm: !!alarm }) };
+  window.TYLO_APP = {
+    go, setLang, setDemo, openFix, runAutoDemo, stopAutoDemo, normPhone, cancelRegex, composeMsg, toast,
+    state: () => ({ cur, lang, auto: !!auto, alarm: !!alarm, rv: rvActive, rvPulse: !!rvTimer, demo: demoMode, flow: flow ? { k: flow.queue[flow.i], mode: flow.mode } : null, perm: Object.assign({}, perm), help: lastHelp ? { kind: lastHelp.kind, road: lastHelp.road, hosp: lastHelp.hosp } : null }),
+  };
 })();
