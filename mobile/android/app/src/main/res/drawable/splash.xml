@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- खुलते समय की पृष्ठभूमि: क्रीम रंग, बीच में रक्षक का निशान -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item android:drawable="@color/gate_bg" />
+    <item android:width="144dp" android:height="144dp" android:gravity="center">
+        <shape android:shape="oval"><solid android:color="@color/rakshak_icon_bg" /></shape>
+    </item>
+    <item android:width="144dp" android:height="144dp" android:gravity="center" android:drawable="@drawable/ic_rakshak_fg" />
+</layer-list>

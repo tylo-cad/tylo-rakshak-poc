@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- अपने-आप बना: mobile/scripts/gate-strings.js। हाथ से न बदलें। -->
+<resources>
+    <string name="app_name">রক্ষক</string>
+    <string name="title_activity_main">রক্ষক</string>
+    <string name="gate_title">রক্ষকের এই অনুমতিগুলো দরকার</string>
+    <string name="gate_sub">দুর্ঘটনার সময় আপনাকে সাহায্য করার জন্য। প্রতিটি অনুমতি কেন দরকার, নিচে লেখা আছে। আপনার নাম ও যোগাযোগ শুধু এই ফোনেই থাকে।</string>
+    <string name="gate_required">(জরুরি)</string>
+    <string name="gate_need_loc">সঠিক লোকেশন ছাড়া রক্ষক এগোতে পারবে না।</string>
+    <string name="gate_optional">বাকি অনুমতি না পেলেও অ্যাপ চলবে, কিন্তু সেই সুবিধা কাজ করবে না।</string>
+    <string name="p_loc_h">সঠিক লোকেশন</string>
+    <string name="p_loc_why">দুর্ঘটনার সঠিক জায়গা আপনার পরিবার ও 112-এ পৌঁছে দিতে।</string>
+    <string name="p_bg_h">সবসময় লোকেশন</string>
+    <string name="p_bg_why">ফোন পকেটে থাকলে আর স্ক্রিন বন্ধ থাকলেও পাহারা চলবে। পরের পাতায় \"সবসময় অনুমতি দিন\" বেছে নিন।</string>
+    <string name="p_mic_h">মাইক</string>
+    <string name="p_mic_why">\"আমি ঠিক আছি\" বলে অ্যালার্ম থামাতে। কিছুই রেকর্ড হয় না।</string>
+    <string name="p_notif_h">বিজ্ঞপ্তি</string>
+    <string name="p_notif_why">পাহারা চালু থাকার আর দুর্ঘটনার অ্যালার্মের বিজ্ঞপ্তি দেখাতে।</string>
+    <string name="p_sms_h">SMS পাঠানো</string>
+    <string name="p_sms_why">দুর্ঘটনা হলে আপনার জরুরি যোগাযোগদের বার্তা পাঠাতে।</string>
+    <string name="p_call_h">ফোন করা</string>
+    <string name="p_call_why">বার্তার পরে আপনার জরুরি যোগাযোগদের ফোন করতে।</string>
+    <string name="p_fsi_h">লক-স্ক্রিনে পুরো স্ক্রিন অ্যালার্ম</string>
+    <string name="p_fsi_why">ফোন লক থাকলেও অ্যালার্ম আর রাহবীর কার্ড পুরো স্ক্রিনে দেখাতে। পরের পাতায় রক্ষকের জন্য এটি চালু করুন।</string>
+    <string name="st_ok">পাওয়া গেছে</string>
+    <string name="st_no">এখনও পাওয়া যায়নি</string>
+    <string name="st_denied">না করা হয়েছে। সেটিংসে \"অনুমতি\" খুলে চালু করুন।</string>
+    <string name="st_na">এই Android-এ আলাদা অনুমতি লাগে না</string>
+    <string name="st_bg_first">আগে সঠিক লোকেশনের অনুমতি দিন।</string>
+    <string name="btn_allow">অনুমতি দিন</string>
+    <string name="btn_settings">সেটিংস খুলুন</string>
+    <string name="btn_special">বিশেষ অ্যাক্সেস খুলুন</string>
+    <string name="btn_continue">এগিয়ে যান</string>
+</resources>

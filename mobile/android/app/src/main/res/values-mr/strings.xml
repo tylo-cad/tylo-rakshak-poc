@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- अपने-आप बना: mobile/scripts/gate-strings.js। हाथ से न बदलें। -->
+<resources>
+    <string name="app_name">रक्षक</string>
+    <string name="title_activity_main">रक्षक</string>
+    <string name="gate_title">रक्षकला या परवानग्या हव्यात</string>
+    <string name="gate_sub">अपघाताच्या वेळी तुमच्या मदतीसाठी. प्रत्येक परवानगी का हवी, ते खाली लिहिले आहे. तुमचे नाव आणि संपर्क फक्त याच फोनमध्ये राहतात.</string>
+    <string name="gate_required">(आवश्यक)</string>
+    <string name="gate_need_loc">अचूक लोकेशनशिवाय रक्षक पुढे जाऊ शकत नाही.</string>
+    <string name="gate_optional">बाकी परवानग्या मिळाल्या नाहीत तरी अ‍ॅप चालेल, पण ती सुविधा काम करणार नाही.</string>
+    <string name="p_loc_h">अचूक लोकेशन</string>
+    <string name="p_loc_why">अपघाताची नेमकी जागा तुमच्या कुटुंबाला आणि 112 ला पोहोचवण्यासाठी.</string>
+    <string name="p_bg_h">नेहमी लोकेशन</string>
+    <string name="p_bg_why">फोन खिशात असला आणि स्क्रीन बंद असली तरी पहारा चालू राहावा. पुढच्या पानावर \"नेहमी परवानगी द्या\" निवडा.</string>
+    <string name="p_mic_h">माइक</string>
+    <string name="p_mic_why">\"मी ठीक आहे\" बोलून अलार्म थांबवण्यासाठी. काहीही रेकॉर्ड होत नाही.</string>
+    <string name="p_notif_h">सूचना</string>
+    <string name="p_notif_why">पहारा चालू असल्याची आणि अपघाताच्या अलार्मची सूचना दाखवण्यासाठी.</string>
+    <string name="p_sms_h">SMS पाठवणे</string>
+    <string name="p_sms_why">अपघात झाल्यावर तुमच्या आपत्कालीन संपर्कांना संदेश पाठवण्यासाठी.</string>
+    <string name="p_call_h">फोन करणे</string>
+    <string name="p_call_why">संदेशानंतर तुमच्या आपत्कालीन संपर्कांना कॉल करण्यासाठी.</string>
+    <string name="p_fsi_h">लॉक-स्क्रीनवर पूर्ण स्क्रीन अलार्म</string>
+    <string name="p_fsi_why">फोन लॉक असला तरी अलार्म आणि राहवीर कार्ड पूर्ण स्क्रीनवर दिसावे. पुढच्या पानावर रक्षकसाठी हे चालू करा.</string>
+    <string name="st_ok">मिळाली</string>
+    <string name="st_no">अजून मिळाली नाही</string>
+    <string name="st_denied">नाकारली. सेटिंगमध्ये \"परवानग्या\" उघडून चालू करा.</string>
+    <string name="st_na">या Android मध्ये याची वेगळी परवानगी लागत नाही</string>
+    <string name="st_bg_first">आधी अचूक लोकेशनची परवानगी द्या.</string>
+    <string name="btn_allow">परवानगी द्या</string>
+    <string name="btn_settings">सेटिंग उघडा</string>
+    <string name="btn_special">विशेष अ‍ॅक्सेस उघडा</string>
+    <string name="btn_continue">पुढे चला</string>
+</resources>

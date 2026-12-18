@@ -36,7 +36,7 @@
 
 ## नियम
 1. ऐप का हर शब्द `src/i18n.js` से आए, हर भाषा अपनी लिपि में, और अंक, समय और तारीख हर भाषा में अंग्रेज़ी अंकों में। हिंदी शुद्ध हिंदी हो। आशीष से बात हिंदी में।
-2. कोई बाहरी लाइब्रेरी, npm पैकेज या build step नहीं। सादा HTML, CSS और JavaScript।
+2. कोई बाहरी लाइब्रेरी, npm पैकेज या build step नहीं। सादा HTML, CSS और JavaScript। npm पैकेज की छूट केवल mobile/ फ़ोल्डर के लिए है; मुख्य वेब-ऐप (index.html, src/) बिना पैकेज के ही रहेगा।
 3. `src/detector.js` में कोई भी बदलाव हो, तो उसके बाद `node tools/run_tests.js` चलाएँ और नतीजा बताएँ। README के परिणाम भी उसी से मिलाएँ।
 4. कोई अंक, सटीकता या परिणाम अपनी ओर से न गढ़ें और न बढ़ाएँ। कमियाँ ईमानदारी से लिखें। नमूना-डेटा सिंथेटिक है, यह हमेशा साफ़ लिखा रहे।
 5. वीडियो के लिए नियम: जो वीडियो में दिखे, वह इसी repository से चलना चाहिए।
@@ -57,3 +57,12 @@
 - `src/location.js` बदले तो `node tools/test_location.js` चलाएँ और नतीजा बताएँ। `sw.js` की कैश-सूची में नई फ़ाइल जोड़ें और कैश का नाम बदलें (अभी v4)। कोई भी ऐप-फ़ाइल बदले, तब भी कैश का नाम बदलें।
 - कंप्यूटर पर ऐप: `python -m http.server 8080`, फिर ब्राउज़र में http://localhost:8080 (कंप्यूटर पर सेंसर नहीं, इसलिए http://localhost:8080/?demo=1) (Mac और Linux पर `python3 -m http.server 8080`)
 - प्रकाशन: GitHub repository `tylo-rakshak-poc` (Public), Settings › Pages › Branch: main, folder: / (root)
+
+## Android ऐप (`mobile/`, Capacitor 7)
+- वेब-ऐप वही है: `mobile/scripts/copy-web.js` ऊपर की `index.html`, `manifest.json`, `icon.svg`, `sw.js` और `src/` को `mobile/www/` में कॉपी करता है। वेब-ऐप की कोई फ़ाइल `mobile/` में हाथ से न बदलें; बदलाव ऊपर करें, फिर दोबारा कॉपी करें।
+- appId `in.tylo.rakshak`, नाम रक्षक, minSdk 28, targetSdk और compileSdk 35 (`mobile/android/variables.gradle`)। Capacitor 8 या 9 पर न जाएँ, वे SDK 36 माँगते हैं।
+- अनुमति-द्वार: `mobile/android/app/src/main/java/in/tylo/rakshak/PermissionGateActivity.java`। ऐप यहीं से खुलता है: सटीक लोकेशन (ज़रूरी), हर समय लोकेशन, माइक, सूचना, SMS, कॉल, लॉक-स्क्रीन पर पूरी स्क्रीन। मना होने पर "सेटिंग खोलें"।
+- अनुमति-द्वार के शब्द `mobile/scripts/gate-strings.js` में, पाँचों भाषाओं में। वहीं बदलें, फिर `node scripts/gate-strings.js`; `res/values*/strings.xml` हाथ से न बदलें।
+- APK बनाना: `mobile` फ़ोल्डर में `npm run apk` (वेब-फ़ाइलें कॉपी, sync, फिर debug APK)। JDK 21 चाहिए; स्क्रिप्ट उसे अपने-आप ढूँढती है। APK: `mobile/android/app/build/outputs/apk/debug/app-debug.apk`
+- गुप्त चीज़ें (जैसे Mappls key) केवल `mobile/android/secrets.properties` या `local.properties` में, जो git में नहीं जाते। key कोड में कभी नहीं।
+- अभी बाकी (भाग B): foreground service, GNSS उपग्रह, लॉक-स्क्रीन अलार्म, अपने-आप SMS और कॉल, Mappls, emulator परीक्षण। Emulator परीक्षण अभी रुके हैं, जब तक आशीष न कहें।

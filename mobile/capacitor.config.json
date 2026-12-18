@@ -1,0 +1,9 @@
+{
+  "appId": "in.tylo.rakshak",
+  "appName": "रक्षक",
+  "webDir": "www",
+  "android": {
+    "minWebViewVersion": 80,
+    "adjustMarginsForEdgeToEdge": "auto"
+  }
+}

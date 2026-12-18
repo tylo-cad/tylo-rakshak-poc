@@ -1,0 +1,10 @@
+# mobile/ के अपने npm पैकेज और हर बार बनने वाली फ़ाइलें
+node_modules/
+www/
+
+# गुप्त फ़ाइलें: Mappls जैसी API key केवल यहाँ, git में कभी नहीं
+secrets.properties
+android/secrets.properties
+android/local.properties
+*.jks
+*.keystore

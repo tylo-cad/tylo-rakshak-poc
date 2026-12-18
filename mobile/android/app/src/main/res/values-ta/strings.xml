@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- अपने-आप बना: mobile/scripts/gate-strings.js। हाथ से न बदलें। -->
+<resources>
+    <string name="app_name">ரக்ஷக்</string>
+    <string name="title_activity_main">ரக்ஷக்</string>
+    <string name="gate_title">ரக்ஷக்கிற்கு இந்த அனுமதிகள் தேவை</string>
+    <string name="gate_sub">விபத்தின்போது உங்களுக்கு உதவ. ஒவ்வொரு அனுமதியும் ஏன் தேவை என்று கீழே உள்ளது. உங்கள் பெயரும் தொடர்புகளும் இந்த ஃபோனில் மட்டுமே இருக்கும்.</string>
+    <string name="gate_required">(கட்டாயம்)</string>
+    <string name="gate_need_loc">துல்லியமான இருப்பிடம் இல்லாமல் ரக்ஷக் தொடர முடியாது.</string>
+    <string name="gate_optional">மற்ற அனுமதிகள் இல்லாவிட்டாலும் ஆப் இயங்கும், ஆனால் அந்த வசதி வேலை செய்யாது.</string>
+    <string name="p_loc_h">துல்லியமான இருப்பிடம்</string>
+    <string name="p_loc_why">விபத்து நடந்த சரியான இடத்தை உங்கள் குடும்பத்துக்கும் 112-க்கும் அனுப்ப.</string>
+    <string name="p_bg_h">எப்போதும் இருப்பிடம்</string>
+    <string name="p_bg_why">ஃபோன் பையில் இருந்து திரை அணைந்திருந்தாலும் கண்காணிப்பு தொடர. அடுத்த பக்கத்தில் \"எப்போதும் அனுமதி\" என்பதைத் தேர்ந்தெடுக்கவும்.</string>
+    <string name="p_mic_h">மைக்</string>
+    <string name="p_mic_why">\"நான் நலமாக இருக்கிறேன்\" என்று சொல்லி அலாரத்தை நிறுத்த. எதுவும் பதிவு செய்யப்படாது.</string>
+    <string name="p_notif_h">அறிவிப்புகள்</string>
+    <string name="p_notif_why">கண்காணிப்பு இயங்குவதையும் விபத்து அலாரத்தையும் அறிவிப்பாகக் காட்ட.</string>
+    <string name="p_sms_h">SMS அனுப்புதல்</string>
+    <string name="p_sms_why">விபத்து நடந்தால் உங்கள் அவசரத் தொடர்புகளுக்குச் செய்தி அனுப்ப.</string>
+    <string name="p_call_h">அழைப்பு செய்தல்</string>
+    <string name="p_call_why">செய்திக்குப் பிறகு உங்கள் அவசரத் தொடர்புகளை அழைக்க.</string>
+    <string name="p_fsi_h">பூட்டுத் திரையில் முழுத்திரை அலாரம்</string>
+    <string name="p_fsi_why">ஃபோன் பூட்டியிருந்தாலும் அலாரமும் ராஹ்வீர் அட்டையும் முழுத்திரையில் தெரிய. அடுத்த பக்கத்தில் ரக்ஷக்கிற்கு இதை இயக்கவும்.</string>
+    <string name="st_ok">கிடைத்தது</string>
+    <string name="st_no">இன்னும் கிடைக்கவில்லை</string>
+    <string name="st_denied">மறுக்கப்பட்டது. அமைப்புகளில் \"அனுமதிகள்\" திறந்து இயக்கவும்.</string>
+    <string name="st_na">இந்த Android-இல் தனி அனுமதி தேவையில்லை</string>
+    <string name="st_bg_first">முதலில் துல்லியமான இருப்பிட அனுமதி தரவும்.</string>
+    <string name="btn_allow">அனுமதி கொடு</string>
+    <string name="btn_settings">அமைப்புகளைத் திற</string>
+    <string name="btn_special">சிறப்பு அணுகலைத் திற</string>
+    <string name="btn_continue">தொடரவும்</string>
+</resources>
