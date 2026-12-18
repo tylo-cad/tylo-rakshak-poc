@@ -99,11 +99,18 @@
     <!-- सूचनाएँ (Android 13+) और लॉक-स्क्रीन पर पूरी स्क्रीन अलार्म (Android 14+ में विशेष ऐक्सेस) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
-    <!-- आपात संपर्कों को SMS और कॉल; कॉल उठी या नहीं (कॉल-लॉग), और दो SIM में सही SIM -->
+    <!-- आपात संपर्कों को SMS और कॉल। READ_PHONE_STATE: कॉल कब खत्म हुई (Android 12+ में इसके बिना पता नहीं चलता), और दो SIM में सही SIM।
+         कॉल-लॉग (READ_CALL_LOG) नहीं माँगते: कॉल उठी या नहीं, यह कॉल की अवधि से अंदाज़ा (2 मिनट से ज़्यादा = उठी)। -->
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />
-    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <!-- Google Play Protect (भारत) इन अनुमतियों वाले सीधे-इंस्टॉल ऐप रोकता है। ऐप इन्हें कभी नहीं माँगता;
+         कोई plugin या library जोड़ दे, तो भी अंतिम manifest से हटें। SMS पहुँचा या नहीं: SmsManager के sent/delivered PendingIntent से। -->
+    <uses-permission android:name="android.permission.RECEIVE_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_SMS" tools:node="remove" />
+    <uses-permission android:name="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.BIND_ACCESSIBILITY_SERVICE" tools:node="remove" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" tools:node="remove" />
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- एक गाड़ी के कई फोन, और बिना नेटवर्क के SOS (Bluetooth Low Energy) -->
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />

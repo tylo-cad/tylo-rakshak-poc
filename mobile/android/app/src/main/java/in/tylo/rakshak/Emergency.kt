@@ -12,7 +12,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.provider.CallLog
 import android.telecom.TelecomManager
 import android.telephony.PhoneStateListener
 import android.telephony.SmsManager
@@ -297,29 +296,21 @@ object CallChain {
                 sawOff = false
                 Tts.stop()
                 main.removeCallbacksAndMessages(null)
-                main.postDelayed({ judge(c, ct) }, 1500) // कॉल-लॉग लिखे जाने का समय
+                judge(c, ct)
             }
         }
     }
 
-    @SuppressLint("MissingPermission")
+    /**
+     * कॉल खत्म। Android आम ऐप को यह नहीं बताता कि बाहर जाती कॉल उठी या नहीं (कॉल शुरू होते ही OFFHOOK हो जाता है),
+     * और कॉल-लॉग की अनुमति हम नहीं माँगते (Play Protect)। इसलिए: 2 मिनट से लंबी कॉल = उठी (ऊपर ev_n_call_long),
+     * इससे छोटी = पता नहीं, अगले संपर्क को कॉल। अवधि लॉग में दर्ज होती है।
+     */
     private fun judge(c: Context, ct: Contact) {
         if (!running || cur !== ct) return
-        if (!Perms.hasCallLog(c)) { NLog.add(c, "call", "ev_n_call_unk", jo("n" to ct.label)); main.postDelayed({ next(c) }, 3000); return }
-        val dur = runCatching {
-            c.contentResolver.query(CallLog.Calls.CONTENT_URI, arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.DURATION, CallLog.Calls.DATE),
-                "${CallLog.Calls.TYPE}=? AND ${CallLog.Calls.DATE}>=?", arrayOf(CallLog.Calls.OUTGOING_TYPE.toString(), (placedAt - 5000).toString()),
-                "${CallLog.Calls.DATE} DESC")?.use { cur ->
-                var d: Long? = null
-                while (cur.moveToNext()) {
-                    val num = cur.getString(0)?.filter { it.isDigit() } ?: ""
-                    if (num.endsWith(ct.p)) { d = cur.getLong(1); break }
-                }
-                d
-            }
-        }.getOrNull()
-        if (dur != null && dur > 0) { NLog.add(c, "call", "ev_n_call_ans", jo("n" to ct.label)); stop(c) }
-        else { NLog.add(c, "call", "ev_n_call_no", jo("n" to ct.label)); main.postDelayed({ next(c) }, 3000) }
+        val secs = ((System.currentTimeMillis() - offAt) / 1000).coerceAtLeast(0)
+        NLog.add(c, "call", "ev_n_call_unk", jo("n" to ct.label, "s" to secs))
+        main.postDelayed({ next(c) }, 3000)
     }
 
     @Suppress("DEPRECATION")

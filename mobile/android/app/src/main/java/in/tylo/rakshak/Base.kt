@@ -170,7 +170,6 @@ object Perms {
     fun hasSms(c: Context) = has(c, Manifest.permission.SEND_SMS)
     fun hasCall(c: Context) = has(c, Manifest.permission.CALL_PHONE)
     fun hasPhoneState(c: Context) = has(c, Manifest.permission.READ_PHONE_STATE)
-    fun hasCallLog(c: Context) = has(c, Manifest.permission.READ_CALL_LOG)
     fun hasBt(c: Context) = if (Build.VERSION.SDK_INT >= 31)
         has(c, Manifest.permission.BLUETOOTH_SCAN) && has(c, Manifest.permission.BLUETOOTH_ADVERTISE) && has(c, Manifest.permission.BLUETOOTH_CONNECT)
     else hasLoc(c)
@@ -191,7 +190,6 @@ object Perms {
             "notif" to s(hasNotif(c)),
             "sms" to s(hasSms(c), hasTelephony(c)),
             "phone" to s(hasCall(c) && hasPhoneState(c), hasTelephony(c)),
-            "callLog" to s(hasCallLog(c), hasTelephony(c)),
             "bt" to s(hasBt(c), Build.VERSION.SDK_INT >= 31),
             "btOn" to s(btOn(c)),
             "fsi" to s(hasFsi(c), Build.VERSION.SDK_INT >= 34),

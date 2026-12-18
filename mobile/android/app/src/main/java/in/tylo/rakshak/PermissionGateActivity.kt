@@ -36,7 +36,7 @@ class PermissionGateActivity : Activity() {
         Step("mic", false, listOf(Manifest.permission.RECORD_AUDIO), { true }, Perms::hasMic),
         Step("notif", false, if (Build.VERSION.SDK_INT >= 33) listOf(Manifest.permission.POST_NOTIFICATIONS) else emptyList(), { true }, Perms::hasNotif),
         Step("sms", false, listOf(Manifest.permission.SEND_SMS), Perms::hasTelephony, Perms::hasSms),
-        Step("phone", false, listOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE, Manifest.permission.READ_CALL_LOG), Perms::hasTelephony,
+        Step("phone", false, listOf(Manifest.permission.CALL_PHONE, Manifest.permission.READ_PHONE_STATE), Perms::hasTelephony,
             { c -> Perms.hasCall(c) && Perms.hasPhoneState(c) }),
         Step("bt", false, if (Build.VERSION.SDK_INT >= 31) listOf(Manifest.permission.BLUETOOTH_SCAN, Manifest.permission.BLUETOOTH_ADVERTISE, Manifest.permission.BLUETOOTH_CONNECT) else emptyList(),
             { Build.VERSION.SDK_INT >= 31 }, Perms::hasBt),

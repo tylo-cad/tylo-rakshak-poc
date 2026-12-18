@@ -14,7 +14,7 @@ android {
         applicationId "in.tylo.rakshak"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 7
+        versionCode 8
         versionName "0.6.0-beta"
         // Mappls key: local.properties में MAPPLS_KEY=... हो तभी; न हो तो खाली, और ऐप OpenStreetMap से चलता है
         buildConfigField "String", "MAPPLS_KEY", "\"${mapplsKey}\""
