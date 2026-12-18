@@ -5,32 +5,4 @@
     <string name="title_activity_main">रक्षक</string>
     <string name="package_name" translatable="false">in.tylo.rakshak</string>
     <string name="custom_url_scheme" translatable="false">in.tylo.rakshak</string>
-    <string name="gate_title">रक्षक को ये अनुमतियाँ चाहिए</string>
-    <string name="gate_sub">दुर्घटना के समय आपकी मदद के लिए। हर अनुमति क्यों चाहिए, नीचे लिखा है। आपका नाम और संपर्क केवल इसी फोन में रहते हैं।</string>
-    <string name="gate_required">(ज़रूरी)</string>
-    <string name="gate_need_loc">सटीक लोकेशन के बिना रक्षक आगे नहीं बढ़ सकता।</string>
-    <string name="gate_optional">बाकी अनुमतियाँ न मिलें, तब भी ऐप चलेगा, पर वह सुविधा काम नहीं करेगी।</string>
-    <string name="p_loc_h">सटीक लोकेशन</string>
-    <string name="p_loc_why">दुर्घटना की सही जगह आपके परिवार और 112 तक पहुँचाने के लिए।</string>
-    <string name="p_bg_h">हर समय लोकेशन</string>
-    <string name="p_bg_why">फोन जेब में हो और स्क्रीन बंद हो, तब भी पहरा चलता रहे। अगले पन्ने पर \"हर समय अनुमति दें\" चुनें।</string>
-    <string name="p_mic_h">माइक</string>
-    <string name="p_mic_why">\"मैं ठीक हूँ\" बोलकर अलार्म रोकने के लिए। कुछ भी रिकॉर्ड नहीं होता।</string>
-    <string name="p_notif_h">सूचनाएँ</string>
-    <string name="p_notif_why">पहरा चालू होने और दुर्घटना के अलार्म की सूचना दिखाने के लिए।</string>
-    <string name="p_sms_h">SMS भेजना</string>
-    <string name="p_sms_why">दुर्घटना होने पर आपके आपात संपर्कों को संदेश भेजने के लिए।</string>
-    <string name="p_call_h">फोन करना</string>
-    <string name="p_call_why">संदेश के बाद आपके आपात संपर्कों को कॉल करने के लिए।</string>
-    <string name="p_fsi_h">लॉक-स्क्रीन पर पूरी स्क्रीन अलार्म</string>
-    <string name="p_fsi_why">फोन लॉक हो, तब भी अलार्म और राहवीर कार्ड पूरी स्क्रीन पर दिखें। अगले पन्ने पर रक्षक के लिए इसे चालू करें।</string>
-    <string name="st_ok">मिल गई</string>
-    <string name="st_no">अभी नहीं मिली</string>
-    <string name="st_denied">मना कर दी गई। सेटिंग में \"अनुमतियाँ\" खोलकर चालू करें।</string>
-    <string name="st_na">इस Android में इसकी अलग अनुमति ज़रूरी नहीं</string>
-    <string name="st_bg_first">पहले सटीक लोकेशन की अनुमति दें।</string>
-    <string name="btn_allow">अनुमति दें</string>
-    <string name="btn_settings">सेटिंग खोलें</string>
-    <string name="btn_special">विशेष ऐक्सेस खोलें</string>
-    <string name="btn_continue">आगे बढ़ें</string>
 </resources>

@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <application
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -15,12 +16,10 @@
             android:theme="@style/GateTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|screenLayout|uiMode"
             android:exported="true">
-
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-
         </activity>
 
         <activity
@@ -30,6 +29,40 @@
             android:theme="@style/AppTheme.NoActionBarLaunch"
             android:launchMode="singleTask"
             android:exported="false" />
+
+        <!-- लॉक-स्क्रीन पर पूरी स्क्रीन: अलार्म और राहवीर -->
+        <activity
+            android:name=".AlarmActivity"
+            android:theme="@style/GateTheme"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="in.tylo.rakshak.alarm"
+            android:excludeFromRecents="true"
+            android:exported="false" />
+        <activity
+            android:name=".RahveerActivity"
+            android:theme="@style/GateTheme"
+            android:showWhenLocked="true"
+            android:turnScreenOn="true"
+            android:launchMode="singleTask"
+            android:taskAffinity="in.tylo.rakshak.rv"
+            android:exported="false" />
+
+        <!-- पहरा: स्क्रीन बंद होने पर भी (लोकेशन; माइक केवल झटके के बाद 5 सेकंड की जाँच के लिए) -->
+        <service
+            android:name=".GuardService"
+            android:foregroundServiceType="location|microphone"
+            android:exported="false" />
+
+        <receiver android:name=".ActionReceiver" android:exported="false" />
+        <receiver android:name=".TransitionReceiver" android:exported="false" />
+        <receiver android:name=".BootReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name="androidx.core.content.FileProvider"
@@ -42,27 +75,55 @@
         </provider>
     </application>
 
-    <!-- अनुमतियाँ (अनुमति-द्वार इन्हें माँगता है) -->
+    <!-- WhatsApp की चैट खोलने, आवाज़ पहचानने और बोलने के लिए (Android 11+ में दिखना ज़रूरी) -->
+    <queries>
+        <package android:name="com.whatsapp" />
+        <package android:name="com.whatsapp.w4b" />
+        <intent><action android:name="android.speech.RecognitionService" /></intent>
+        <intent><action android:name="android.intent.action.TTS_SERVICE" /></intent>
+        <intent><action android:name="android.intent.action.DIAL" /></intent>
+    </queries>
+
+    <!-- अनुमतियाँ (अनुमति-द्वार इन्हें एक-एक करके माँगता है) -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- लोकेशन: सटीक, और अलग से "हर समय" (Android 10+) -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_BACKGROUND_LOCATION" />
-    <!-- "मैं ठीक हूँ" सुनने के लिए माइक -->
+    <!-- गाड़ी में होने का संकेत (Android 10+ में अनुमति, Android 9 में Google Play services की) -->
+    <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION" />
+    <uses-permission android:name="com.google.android.gms.permission.ACTIVITY_RECOGNITION" android:maxSdkVersion="28" />
+    <!-- "मैं ठीक हूँ" सुनने और झटके के बाद 5 सेकंड की आवाज़-जाँच (केवल memory में) के लिए माइक -->
     <uses-permission android:name="android.permission.RECORD_AUDIO" />
     <!-- सूचनाएँ (Android 13+) और लॉक-स्क्रीन पर पूरी स्क्रीन अलार्म (Android 14+ में विशेष ऐक्सेस) -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
-    <!-- आपात संपर्कों को SMS और कॉल -->
+    <!-- आपात संपर्कों को SMS और कॉल; कॉल उठी या नहीं (कॉल-लॉग), और दो SIM में सही SIM -->
     <uses-permission android:name="android.permission.SEND_SMS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
-    <!-- अलार्म में कंपन, और यात्रा में स्क्रीन जगी रहे -->
+    <uses-permission android:name="android.permission.READ_PHONE_STATE" />
+    <uses-permission android:name="android.permission.READ_CALL_LOG" />
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <!-- एक गाड़ी के कई फोन, और बिना नेटवर्क के SOS (Bluetooth Low Energy) -->
+    <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADVERTISE" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <!-- पहरा: foreground service -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_LOCATION" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+    <!-- अलार्म में कंपन, और स्क्रीन जगी रहे -->
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
 
-    <!-- बिना SIM वाले टैबलेट पर भी ऐप इंस्टॉल हो सके -->
+    <!-- बिना SIM वाले टैबलेट या बिना Bluetooth वाले फोन पर भी ऐप इंस्टॉल हो सके -->
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
     <uses-feature android:name="android.hardware.location.gps" android:required="false" />
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
+    <uses-feature android:name="android.hardware.bluetooth_le" android:required="false" />
 </manifest>

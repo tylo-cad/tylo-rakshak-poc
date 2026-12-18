@@ -8,3 +8,7 @@ android/secrets.properties
 android/local.properties
 *.jks
 *.keystore
+
+# परीक्षण वाले असली फोन नंबर: केवल इस कंप्यूटर पर
+test-contacts.local.json
+*.local.json

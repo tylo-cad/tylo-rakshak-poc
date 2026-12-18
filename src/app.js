@@ -26,7 +26,20 @@
   if (!['', 'petrol', 'diesel', 'cng', 'ev'].includes(profile.fuel || '')) profile.fuel = '';
   profile.fuel = profile.fuel || '';
   while (profile.contacts.length < 5) profile.contacts.push({ n: '', p: '' });
+  // रिश्ता, और Android ऐप में हर संपर्क के लिए "अपने-आप SMS" और "अपने-आप कॉल" (शुरू में चालू)
+  profile.contacts = profile.contacts.map((c) => ({ n: c.n || '', p: c.p || '', r: c.r || '', sms: c.sms !== false, call: c.call !== false }));
   let events = store.get('events', []);
+
+  // ---------- Android ऐप (RakshakNative plugin) ----------
+  // कोई npm पैकेज नहीं: Capacitor का अपना पुल (window.Capacitor.nativePromise और addListener)। ब्राउज़र में यह हिस्सा बंद रहता है।
+  const CAP = window.Capacitor;
+  const NATIVE = !!(CAP && typeof CAP.isNativePlatform === 'function' && CAP.isNativePlatform() && typeof CAP.nativePromise === 'function');
+  const RN = NATIVE ? {
+    call: (m, o) => CAP.nativePromise('RakshakNative', m, o || {}),
+    on: (ev, f) => { try { CAP.addListener('RakshakNative', ev, f); } catch (e) { /* पुराना पुल */ } },
+  } : null;
+  let ns = null, nguard = { guard: false }, nlog = [];
+  if (NATIVE) { body.classList.add('native'); $('verBadge').dataset.i18n = L('version_android'); }
 
   // ---------- भाषा ----------
   let lang = I.LANGS.some((l) => l.code === store.get('lang', '')) ? store.get('lang', '') : null;
@@ -74,6 +87,8 @@
     if (lastHelp) { renderHelp(); refetchRoad(); }
     renderLog(); renderHome(); fillRv(); updateGpsLine(); updateRoadLine();
     if (lastRunAll) $('runAll').onclick();
+    nativeSync();
+    if (NATIVE) renderNative();
   }
 
   // भाषा-बटन (ऊपर की पट्टी) और भाषा-स्क्रीन
@@ -186,9 +201,12 @@
     events.unshift(e); events = events.slice(0, 300); store.set('events', events);
     if (cur === 'log') renderLog();
   }
+  // Android ऐप में: वेब-ऐप और Android (पहरा, SMS, कॉल) का लॉग, समय के क्रम में एक साथ
+  const allLog = () => (nlog.length ? events.concat(nlog).sort((a, b) => (a.at < b.at ? 1 : a.at > b.at ? -1 : 0)) : events);
   function renderLog() {
-    $('log').innerHTML = events.length
-      ? events.map((e) => `<div><b>${fmtTime(new Date(e.at))}</b> · ${esc(e.k ? t(e.k, e.v) : e.text || '')}</div>`).join('')
+    const list = allLog();
+    $('log').innerHTML = list.length
+      ? list.map((e) => `<div><b>${fmtTime(new Date(e.at))}</b> · ${esc(e.k ? t(e.k, e.v || undefined) : e.text || '')}</div>`).join('')
       : `<div class="muted">${esc(t('log_empty'))}</div>`;
   }
   function download(name, obj) {
@@ -198,8 +216,12 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     } catch (e) { /* पुराने ब्राउज़र */ }
   }
-  $('logSave').onclick = () => download('tylo-log.json', events.map((e) => Object.assign({ text: e.k ? t(e.k, e.v) : e.text }, e)));
-  $('logClear').onclick = () => { events = []; store.set('events', events); renderLog(); };
+  $('logSave').onclick = () => download('tylo-log.json', allLog().map((e) => Object.assign({ text: e.k ? t(e.k, e.v || undefined) : e.text }, e)));
+  $('logClear').onclick = () => {
+    events = []; store.set('events', events);
+    if (RN) { nlog = []; RN.call('clearLog').catch(() => {}); }
+    renderLog();
+  };
 
   // ---------- संपर्क (सेटअप): भारतीय मोबाइल नंबर की जाँच ----------
   /** +91, 91 या 0 हटाकर 10 अंकों का नंबर (6-9 से शुरू); गलत हो तो null, खाली हो तो '' */
@@ -220,7 +242,10 @@
     $('fName').value = profile.name; $('fVehicle').value = profile.vehicle; $('fBlood').value = profile.blood; $('fMed').value = profile.med;
     $('fPeople').value = String(profile.people); $('fFuel').value = profile.fuel;
     fuelLabel();
-    $('contacts').innerHTML = profile.contacts.map((c, i) => `<div class="row"><div><label for="cn${i}" data-i18n="c_name" data-i18n-vars='{"i":${i + 1}}'>${esc(t('c_name', { i: i + 1 }))}</label><input id="cn${i}" value="${esc(c.n)}"></div><div><label for="cp${i}" data-i18n="c_phone">${esc(t('c_phone'))}</label><input id="cp${i}" inputmode="tel" autocomplete="tel" value="${esc(c.p)}" data-i18n-ph="c_phone_ph" placeholder="${esc(t('c_phone_ph'))}"></div></div>`).join('');
+    $('contacts').innerHTML = profile.contacts.map((c, i) => `<div class="row"><div><label for="cn${i}" data-i18n="c_name" data-i18n-vars='{"i":${i + 1}}'>${esc(t('c_name', { i: i + 1 }))}</label><input id="cn${i}" value="${esc(c.n)}"></div><div><label for="cp${i}" data-i18n="c_phone">${esc(t('c_phone'))}</label><input id="cp${i}" inputmode="tel" autocomplete="tel" value="${esc(c.p)}" data-i18n-ph="c_phone_ph" placeholder="${esc(t('c_phone_ph'))}"></div></div>` +
+      `<div class="nativeonly"><label for="cr${i}" data-i18n="c_rel">${esc(t('c_rel'))}</label><input id="cr${i}" value="${esc(c.r)}" data-i18n-ph="c_rel_ph" placeholder="${esc(t('c_rel_ph'))}">` +
+      `<div class="ctog"><label class="tog"><input type="checkbox" id="cs${i}"${c.sms ? ' checked' : ''}><span data-i18n="c_auto_sms">${esc(t('c_auto_sms'))}</span></label>` +
+      `<label class="tog"><input type="checkbox" id="cc${i}"${c.call ? ' checked' : ''}><span data-i18n="c_auto_call">${esc(t('c_auto_call'))}</span></label></div></div>`).join('');
   }
   $('fVehicle').onchange = () => { fuelLabel(); $('fFuel').classList.remove('bad'); };
   /** सेटअप के खाने पढ़कर जाँचना। लौटाता है { contacts, errors: [[कुंजी, मान]] } */
@@ -231,7 +256,8 @@
       const bad = p === null || (p === '' && n !== '');
       $('cp' + i).classList.toggle('bad', bad);
       if (bad) errors.push([L('err_phone'), { i: i + 1 }]);
-      contacts.push({ n, p: p || '' });
+      const r = $('cr' + i) ? $('cr' + i).value.trim() : '';
+      contacts.push({ n, p: p || '', r, sms: $('cs' + i) ? $('cs' + i).checked : true, call: $('cc' + i) ? $('cc' + i).checked : true });
     });
     if (!errors.length && !contacts.some((c) => c.p)) { errors.push([L('err_need_one')]); $('cp0').classList.add('bad'); }
     return { contacts, errors };
@@ -254,6 +280,7 @@
       people: +$('fPeople').value || 1, fuel: $('fFuel').value, contacts: r.contacts,
     };
     store.set('profile', profile); det = newDetector();
+    nativeSync();
     log('setup', L('ev_setup'), { v: { k: vehKey(profile.vehicle) }, n: profile.contacts.filter((c) => c.p).length });
     toast(L('setup_ok'));
     go(fromTour === true ? 'guard' : 'home');
@@ -437,6 +464,8 @@
   // बिना पूछे जाँच (ऐप खुलते समय): जो पहले से मिली हैं, उनके कार्ड नहीं आते
   let permsChecked = false;
   async function silentChecks() {
+    // Android ऐप: अनुमतियाँ Android का अनुमति-द्वार देखता है, और पहरा Android सेवा चलाती है (वेब के सेंसर नहीं)
+    if (NATIVE) { ['gps', 'motion', 'mic', 'notif'].forEach((k) => setPerm(k, 'ok')); permsChecked = true; return; }
     const q = async (name) => { try { return navigator.permissions && navigator.permissions.query ? (await navigator.permissions.query({ name })).state : null; } catch (e) { return null; } };
     if (!navigator.geolocation) setPerm('gps', 'na');
     else {
@@ -458,7 +487,7 @@
   let flow = null;
   async function beginPerms() {
     await silentP;
-    if (!demoMode) startPermFlow();
+    if (!demoMode && !NATIVE) startPermFlow();
     renderHome();
   }
   function startPermFlow() {
@@ -471,6 +500,7 @@
   }
   /** होम की चेतावनी या अनुमति-स्क्रीन से एक अनुमति ठीक करना */
   function openFix(k) {
+    if (RN) { RN.call('openGate', { k: { gps: 'loc', motion: 'sens', mic: 'mic', notif: 'notif' }[k] || k }).catch(() => {}); return; }
     flow = { queue: [k], i: 0, mode: perm[k] === 'no' ? 'denied' : perm[k] === 'na' ? 'na' : 'ask', fix: true };
     $('permModal').hidden = false;
     renderPerm();
@@ -533,6 +563,7 @@
     if (!alarm) handle(det.push(s), { k: L('src_real') });
   }
   setInterval(() => {
+    if (NATIVE && !playing) { if (cur === 'guard') drawChart(); return; } // Android: आँकड़े पहरा-सेवा से (renderGuardNative)
     if (!playing) { $('kHz').textContent = hzCount || '–'; $('kG').textContent = lastG ? lastG.toFixed(2) : '–'; }
     hzCount = 0;
     if (cur === 'guard') { drawChart(); updateGpsLine(); if (!playing) { const v = loc.speedKmh(Date.now()); $('kSpeed').textContent = v == null ? '–' : Math.round(v); } }
@@ -775,38 +806,22 @@
     RC.hospitals(h.L.lat, h.L.lon, lang).then((list) => { if (lastHelp === h) { h.hosp = list; renderHosp(); } });
   }
   function refetchRoad() {
-    const h = lastHelp; if (!h || !h.net) return;
+    const h = lastHelp; if (!h || !h.net || h.native) return;
     RC.road(h.L.lat, h.L.lon, lang).then((info) => { if (lastHelp === h && info) { h.road = info; renderHelp(); fillRv(); } });
   }
   const isTestMsg = (h) => demoMode || h.auto || (h.kind !== 'sos' && !!h.src && h.src.k !== 'src_real');
   const roadCls = () => (lastHelp && lastHelp.road ? lastHelp.road.cls : curRoad ? curRoad.cls : 'unknown');
+  /** संदेश src/message.js से बनता है (Android ऐप भी उसी नियम से बनाता है) */
   function composeMsg(h) {
+    if (h.nativeMsg) return h.nativeMsg; // Android ऐप ने वही संदेश भेजा (core/Message.kt, message.js जैसा)
     const P = h.L, e = h.e;
-    const dp = TyloDigipin.encode(P.lat, P.lon) || '–';
-    const url = `https://maps.google.com/?q=${P.lat.toFixed(6)},${P.lon.toFixed(6)}`;
-    const name = profile.name || t('msg_user');
-    const place = h.road && h.road.place ? h.road.place : '';
-    const lines = [];
-    const test = isTestMsg(h);
-    if (test) lines.push(t('msg_test_hdr'));
-    if (h.kind === 'sos') lines.push(t('msg_sos_open', { name }));
-    else if (h.kind === 'crash_now') lines.push(t('msg_crash_now', { name }));
-    else lines.push(t('msg_crash', { name, n: e ? e.countdown : 15 }));
-    lines.push(t('msg_where', { p: place || t('msg_where_na') }));
-    lines.push(t('msg_map', { url }));
-    if (P.note) lines.push(t(P.note[0], P.note[1]));
-    lines.push(P.acc != null ? t('msg_dp', { dp, m: Math.round(P.acc) }) : t('msg_dp_na', { dp }));
-    lines.push(t('msg_time', { t: fmtDateTime(h.when) }));
-    const v = { k: vehKey(e ? e.vehicle : profile.vehicle) };
-    lines.push(profile.fuel ? t('msg_veh_f', { v, p: profile.people, f: { k: FUEL[profile.fuel] } }) : t('msg_veh', { v, p: profile.people }));
-    lines.push(t('msg_med', { b: profile.blood || t('msg_unknown'), m: profile.med || t('rv_none') }));
-    lines.push(h.kind === 'sos' ? t('msg_ask_sos') : t('msg_ask'));
-    // नीचे पूरा अंग्रेज़ी पैराग्राफ, ताकि दूसरी भाषा वाला संपर्क भी समझ सके
-    if (lang !== 'en') {
-      const en = I.fill(I.EN_MSG[h.kind], { name: profile.name || I.t('en', 'msg_user'), place: place || I.EN_MSG.place_na, url, dp }, 'en');
-      lines.push('', (test ? I.EN_MSG.test + ' ' : '') + en);
-    }
-    return lines.join('\n');
+    return TyloMessage.compose(I, {
+      lang, kind: h.kind, test: isTestMsg(h), smsPrefix: false,
+      name: profile.name, vehicle: e ? e.vehicle : profile.vehicle, people: profile.people, fuel: profile.fuel,
+      blood: profile.blood, med: profile.med, countdown: e ? e.countdown : 15,
+      lat: P.lat, lon: P.lon, acc: P.acc, note: P.note || null,
+      place: h.road && h.road.place ? h.road.place : '', addr: '', time: fmtDateTime(h.when),
+    });
   }
   function renderHelp() {
     const h = lastHelp; if (!h) return;
@@ -818,9 +833,16 @@
     else if (!h.road) setT(hr, L('help_road_na'));
     else setT(hr, L('help_road'), { r: h.road.short || h.road.place, c: { k: RCK[h.road.cls] || L('rc_normal') } });
     const cs = profile.contacts.filter((c) => c.p);
+    // Android ऐप में हर संपर्क के लिए WhatsApp (चैट खुलती है, संदेश भरा हुआ; भेजना इंसान दबाता है)
+    const wa = (c) => (NATIVE ? `<button class="btn line small" data-wa="${esc(c.p)}">${esc(t('wa_send', { n: c.n || c.p }))}</button>` : '');
     $('helpContacts').innerHTML = cs.length
-      ? cs.map((c) => `<div class="grid2"><a class="btn line small" href="sms:${encodeURIComponent(telOf(c.p))}?body=${encodeURIComponent(lastMsg)}">${esc(t('sms_to', { n: c.n || c.p }))}</a><a class="btn line small" href="tel:${encodeURIComponent(telOf(c.p))}">${esc(t('call_to', { n: c.n || c.p }))}</a></div>`).join('')
+      ? cs.map((c) => `<div class="grid2"><a class="btn line small" href="sms:${encodeURIComponent(telOf(c.p))}?body=${encodeURIComponent(lastMsg)}">${esc(t('sms_to', { n: c.n || c.p }))}</a><a class="btn line small" href="tel:${encodeURIComponent(telOf(c.p))}">${esc(t('call_to', { n: c.n || c.p }))}</a></div>${wa(c)}`).join('')
       : `<p class="muted">${esc(t('no_contacts'))}</p>`;
+    document.querySelectorAll('[data-wa]').forEach((b) => (b.onclick = () => {
+      if (auto) { toast(L('demo_blocked')); return; }
+      RN.call('whatsapp', { phone: b.dataset.wa, text: lastMsg }).catch(() => toast(L('wa_na')));
+    }));
+    $('nHelpAuto').hidden = !h.native;
     renderLines();
     renderHosp();
     // 500 मीटर के डेमो रक्षक: बीटा में नकली
@@ -914,10 +936,10 @@
   // ---------- होम: स्थिति-कार्ड और पीली चेतावनियाँ ----------
   let warnHtml = '';
   function renderHome() {
-    setT($('hsGuard'), guardOn ? L('guard_on') : L('guard_off'));
-    const s = loc.stats(Date.now());
-    if (s.acc == null) setT($('hsGps'), L('gps_none_short'));
-    else setT($('hsGps'), L('gps_short'), { m: Math.round(s.acc), q: { k: QK[s.level] } });
+    setT($('hsGuard'), (NATIVE ? nguard.guard : guardOn) ? L('guard_on') : L('guard_off'));
+    const acc = NATIVE ? nguard.acc : loc.stats(Date.now()).acc;
+    if (acc == null) setT($('hsGps'), L('gps_none_short'));
+    else setT($('hsGps'), L('gps_short'), { m: Math.round(acc), q: { k: QK[TyloLocation.qualityLevel(acc)] } });
     setT($('hsContacts'), L('contacts_n'), { n: profile.contacts.filter((c) => c.p).length });
     setT($('hsMode'), demoMode ? L('mode_demo') : L('mode_real'));
     const w = [];
@@ -925,13 +947,27 @@
       if (perm.gps !== 'ok' && perm.gps !== 'wait') w.push([L('warn_gps'), 'gps']);
       if (perm.motion !== 'ok' && perm.motion !== 'wait') w.push([L('warn_motion'), 'motion']);
     }
-    if (perm.mic === 'no' || perm.mic === 'na') w.push([L('warn_mic'), 'mic']);
-    if (perm.notif === 'no' || perm.notif === 'na') w.push([L('warn_notif'), 'notif']);
+    if (!NATIVE && (perm.mic === 'no' || perm.mic === 'na')) w.push([L('warn_mic'), 'mic']);
+    if (!NATIVE && (perm.notif === 'no' || perm.notif === 'na')) w.push([L('warn_notif'), 'notif']);
+    // Android ऐप: जो अनुमति नहीं मिली, उसका नाम और कौन-सा काम बंद है, साथ में "अभी चालू करें"
+    if (NATIVE && ns) {
+      const p = ns.perms || {};
+      const NW = { loc: L('warn_n_loc'), bg: L('warn_n_bg'), act: L('warn_n_act'), mic: L('warn_n_mic'), notif: L('warn_n_notif'), sms: L('warn_n_sms'), phone: L('warn_n_phone'), bt: L('warn_n_bt'), fsi: L('warn_n_fsi'), batt: L('warn_n_batt') };
+      Object.keys(NW).forEach((k) => { if (p[k] === 'no') w.push([NW[k], 'n:' + k]); });
+      if (p.bt !== 'no' && p.btOn === 'no') w.push([L('warn_n_bt_off'), 'n:btOn']);
+    }
     if (!profile.contacts.some((c) => c.p)) w.push([L('warn_contacts'), 'setup']);
-    const html = w.map(([k, fix]) => `<div class="warn"><span>${esc(t(k))}</span><button data-warn="${fix}">${esc(t(fix === 'setup' ? L('warn_add') : L('warn_fix')))}</button></div>`).join('');
+    const btnKey = (fix) => (fix === 'setup' ? L('warn_add') : fix.startsWith('n:') ? L('warn_enable_now') : L('warn_fix'));
+    const html = w.map(([k, fix]) => `<div class="warn"><span>${esc(t(k))}</span><button data-warn="${fix}">${esc(t(btnKey(fix)))}</button></div>`).join('');
     if (html !== warnHtml) {
       warnHtml = html; $('homeWarn').innerHTML = html;
-      document.querySelectorAll('[data-warn]').forEach((b) => (b.onclick = () => (b.dataset.warn === 'setup' ? go('setup') : openFix(b.dataset.warn))));
+      document.querySelectorAll('[data-warn]').forEach((b) => (b.onclick = () => {
+        const f = b.dataset.warn;
+        if (f === 'setup') go('setup');
+        else if (f === 'n:btOn') RN.call('oemOpen', { what: 'bt' }).catch(() => {});
+        else if (f.startsWith('n:')) RN.call('openGate', { k: f.slice(2) }).catch(() => {});
+        else openFix(f);
+      }));
     }
   }
 
@@ -945,6 +981,8 @@
   }
   document.addEventListener('visibilitychange', () => { if ((tripOn || rvActive) && document.visibilityState === 'visible') wake(); });
   $('tripBtn').onclick = async () => {
+    // Android ऐप: पहरा Android सेवा चलाती है (स्क्रीन बंद होने पर भी)
+    if (RN) { go('guard'); RN.call('startGuard').then(refreshNative).catch(() => RN.call('openGate', {}).catch(() => {})); return; }
     unlockAudio();
     tripOn = true; lastRoadAt = 0;
     $('tripCard').hidden = false;
@@ -1039,6 +1077,114 @@
   $('autoDemoBtn').onclick = () => runAutoDemo();
   $('demoStop').onclick = stopAutoDemo;
 
+  // ---------- Android ऐप: स्थिति, सेटिंग, परीक्षण मोड, पहरा-सेवा, यात्रा रिकॉर्ड ----------
+  /** प्रोफ़ाइल और भाषा Android को (केवल इसी फोन में रहती है) */
+  function nativeSync() { if (RN) RN.call('setProfile', { profile, lang }).catch(() => {}); }
+  async function refreshNative() {
+    if (!RN) return;
+    try { ns = await RN.call('status'); nguard = ns.guard || { guard: false }; } catch (e) { return; }
+    renderNative(); renderHome();
+  }
+  const OEM_STEPS = [[/xiaomi|redmi|poco/, L('oem_xiaomi')], [/vivo|iqoo/, L('oem_vivo')], [/realme/, L('oem_realme')], [/oppo/, L('oem_oppo')], [/samsung/, L('oem_samsung')], [/oneplus/, L('oem_oneplus')]];
+  function renderNative() {
+    if (!ns) return;
+    $('testBar').hidden = !ns.testMode;
+    setT($('tmState'), ns.testMode ? L('tm_on_s') : L('tm_off_s'));
+    setT($('tmBtn'), ns.testMode ? L('tm_turn_off') : L('tm_turn_on'));
+    setT($('nsAuto'), ns.autoGuard ? L('ns_auto_on') : L('ns_auto_off'));
+    $('tcFill').hidden = !ns.debug;
+    $('ngSimBox').hidden = !ns.testMode;
+    setT($('oemPhone'), L('oem_phone'), { b: ns.brand || '' });
+    const o = String(ns.oem || '');
+    setT($('oemSteps'), (OEM_STEPS.find(([re]) => re.test(o)) || [null, L('oem_other')])[1]);
+    renderGuardNative();
+  }
+  function renderGuardNative() {
+    const g = nguard || { guard: false };
+    setT($('ngState'), g.guard ? L('ng_running') : L('ng_stopped'));
+    setT($('ngToggle'), g.guard ? L('ng_stop') : L('home_trip'));
+    const s = g.sats || {};
+    if (g.guard && s.s > 0) setT($('ngGnss'), L('gnss_line'), { u: s.u, s: s.s, list: s.list }); else setT($('ngGnss'), L('gnss_none'));
+    if (ns && ns.baroSensor === false) setT($('ngBaro'), L('baro_na'));
+    else if (g.baro != null) setT($('ngBaro'), L('baro_line'), { p: g.baro.toFixed(1) });
+    else setT($('ngBaro'), null);
+    if (g.guard && !playing) {
+      $('kSpeed').textContent = g.speed == null ? '–' : Math.round(g.speed);
+      $('kG').textContent = g.g ? g.g.toFixed(2) : '–';
+      $('kHz').textContent = g.hz || '–';
+      chartBuf.push(g.g || 0); if (chartBuf.length > 300) chartBuf.shift();
+      if (g.acc != null) setT($('gpsQ'), L('gps_short'), { m: Math.round(g.acc), q: { k: QK[TyloLocation.qualityLevel(g.acc)] } });
+      else setT($('gpsQ'), L('gps_none'));
+      if (!guardOn && g.mode === 'ARMED') { guardOn = true; setState('armed', L('st_armed')); }
+      if (guardOn && g.mode !== 'ARMED') { guardOn = false; setState('', L('st_rest')); }
+    }
+    $('nrecLabels').hidden = !g.rec;
+    if (g.rec) { setT($('nrecBtn'), L('nrec_stop')); setT($('nrecS'), L('nrec_status'), { s: g.rec.s, n: g.rec.n, l: g.rec.l }); }
+    else { setT($('nrecBtn'), L('nrec_start')); if (g.lastRec) setT($('nrecS'), L('nrec_saved'), { f: g.lastRec }); }
+  }
+  /** Android ने भेजा मदद-संदेश: मदद-स्क्रीन पर वही संदेश, सड़क और अस्पताल */
+  function applyNativeHelp(h) {
+    if (!h || !h.msg) return;
+    const list = (a) => (a == null ? (h.placesFailed ? null : undefined) : a.map((x) => ({ name: x.name, lat: x.lat, lon: x.lon, dist: x.dist, phone: x.phone, emergency: !!x.er })));
+    lastHelp = {
+      native: true, nativeMsg: h.msg, kind: h.kind, net: h.lat != null, auto: false, e: null, src: null,
+      L: { lat: h.lat, lon: h.lon, acc: h.acc }, when: new Date(h.at),
+      road: h.place || h.short ? { place: h.place, short: h.short, cls: h.cls } : null, hosp: list(h.hosp),
+    };
+    renderHelp(); fillRv();
+  }
+  // परीक्षण मोड बंद करना: दो बार पक्का करना ज़रूरी (चालू करना तुरंत)
+  function tmAsk(k, yesK, yes) {
+    setT($('tmText'), k); setT($('tmYes'), yesK); $('tmModal').hidden = false;
+    $('tmYes').onclick = () => { $('tmModal').hidden = true; yes(); };
+  }
+  $('tmNo').onclick = () => { $('tmModal').hidden = true; };
+  $('tmBtn').onclick = () => {
+    if (!ns) return;
+    if (!ns.testMode) { RN.call('setTestMode', { on: true }).then(() => { toast(L('tm_on_done')); refreshNative(); }).catch(() => {}); return; }
+    tmAsk(L('tm_c1'), L('tm_c1_yes'), () => tmAsk(L('tm_c2'), L('tm_c2_yes'), () =>
+      RN.call('setTestMode', { on: false, confirm: 2 }).then(() => { toast(L('tm_off_done')); refreshNative(); }).catch(() => {})));
+  };
+  $('nsPerms').onclick = () => { if (RN) RN.call('openGate', {}).catch(() => {}); };
+  $('nsAuto').onclick = () => { if (ns) RN.call('setAutoGuard', { on: !ns.autoGuard }).then(refreshNative).catch(() => {}); };
+  const oem = (what) => RN.call('oemOpen', { what }).then((r) => { if (!r || !r.opened) toast(L('oem_open_fail')); }).catch(() => toast(L('oem_open_fail')));
+  $('oemAuto').onclick = () => oem('auto');
+  $('oemBatt').onclick = () => oem('batt');
+  $('ngToggle').onclick = () => {
+    (nguard.guard ? RN.call('stopGuard') : RN.call('startGuard')).then(() => setTimeout(refreshNative, 600)).catch(() => RN.call('openGate', {}).catch(() => {}));
+  };
+  $('ngSim').onclick = () => { RN.call('simulateCrash').then(() => setTimeout(refreshNative, 600)).catch(() => toast(L('ng_sim_off'))); };
+  $('nrecBtn').onclick = () => { RN.call('rec', { cmd: nguard.rec ? 'stop' : 'start' }).then(() => setTimeout(refreshNative, 600)).catch(() => RN.call('openGate', {}).catch(() => {})); };
+  const LAB = { pothole: L('lab_pothole'), breaker: L('lab_breaker'), brake: L('lab_brake'), drop: L('lab_drop') };
+  document.querySelectorAll('[data-lab]').forEach((b) => (b.onclick = () => {
+    RN.call('rec', { cmd: 'label', label: b.dataset.lab }).then(() => toast(L('lab_done'), { l: { k: LAB[b.dataset.lab] } })).catch(() => {});
+  }));
+  $('nrecShare').onclick = () => { RN.call('rec', { cmd: 'share' }).catch(() => toast(L('nrec_none'))); };
+  // केवल debug APK: mobile/test-contacts.local.json वाले परीक्षण संपर्क खानों में भरना (सहेजना यूज़र करता है)
+  $('tcFill').onclick = () => {
+    RN.call('fillTestContacts').then((r) => {
+      const cs = r && Array.isArray(r.contacts) ? r.contacts : null;
+      if (!cs) { toast(L('tc_none')); return; }
+      for (let i = 0; i < 5; i++) {
+        const c = cs[i] || {};
+        $('cn' + i).value = c.n || ''; $('cp' + i).value = c.p || ''; $('cr' + i).value = c.r || '';
+      }
+      toast(L('tc_done'));
+    }).catch(() => toast(L('tc_none')));
+  };
+  if (RN) {
+    RN.on('status', (d) => { nguard = d || { guard: false }; if (ns) ns.guard = nguard; renderGuardNative(); if (cur === 'home') renderHome(); });
+    RN.on('log', (e) => { nlog.unshift(e); nlog = nlog.slice(0, 300); if (cur === 'log') renderLog(); });
+    RN.on('help', applyNativeHelp);
+    RN.on('rec', () => refreshNative());
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshNative(); });
+    RN.call('getLog').then((r) => { nlog = (r && r.log) || []; renderLog(); }).catch(() => {});
+    // पिछले 1 घंटे में भेजा मदद-संदेश हो, तो मदद-स्क्रीन पर वही
+    RN.call('lastHelp').then((r) => { const h = r && r.help; if (h && Date.now() - Date.parse(h.at) < 3600e3) applyNativeHelp(h); }).catch(() => {});
+    nativeSync();
+    refreshNative();
+  }
+
   // ---------- शुरुआत ----------
   translateAll();
   renderSetup();
@@ -1066,7 +1212,8 @@
   })();
   go(firstRun ? 'lang' : 'home');
   // बिना इंटरनेट: https पर (और जाँच के लिए localhost पर) ज़रूरी फ़ाइलें फोन में सहेजना
-  try { if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
+  // (Android ऐप में फ़ाइलें पहले से फोन में हैं, वहाँ service worker नहीं)
+  try { if (!NATIVE && 'serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
 
   // ब्राउज़र-जाँच के लिए (कोई असर नहीं)
   window.TYLO_APP = {

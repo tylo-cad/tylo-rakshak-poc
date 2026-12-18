@@ -1,4 +1,11 @@
 apply plugin: 'com.android.application'
+apply plugin: 'kotlin-android'
+
+// गुप्त चीज़ें केवल local.properties से (यह फ़ाइल git में नहीं जाती)। key कभी कोड में नहीं।
+def localProps = new Properties()
+def localFile = rootProject.file('local.properties')
+if (localFile.exists()) localFile.withInputStream { localProps.load(it) }
+def mapplsKey = (localProps.getProperty('MAPPLS_KEY') ?: '').trim()
 
 android {
     namespace "in.tylo.rakshak"
@@ -7,14 +14,35 @@ android {
         applicationId "in.tylo.rakshak"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 4
-        versionName "0.4.0-beta"
+        versionCode 6
+        versionName "0.5.0-beta"
+        // Mappls key: local.properties में MAPPLS_KEY=... हो तभी; न हो तो खाली, और ऐप OpenStreetMap से चलता है
+        buildConfigField "String", "MAPPLS_KEY", "\"${mapplsKey}\""
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
              // Default: https://android.googlesource.com/platform/frameworks/base/+/282e181b58cf72b6ca770dc7ca5f91f135444502/tools/aapt/AaptAssets.cpp#61
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
+    }
+    buildFeatures {
+        buildConfig true
+    }
+    kotlinOptions {
+        jvmTarget = '21'
+    }
+    testOptions {
+        unitTests.all {
+            // परीक्षण data/traces के वही 11 नमूने पढ़ते हैं
+            systemProperty 'rakshak.root', rootProject.file('../..').absolutePath
+            testLogging { events 'passed', 'failed'; exceptionFormat 'full'; showStandardStreams true }
+        }
+    }
+    // परीक्षण-संपर्क: केवल debug APK में, mobile/test-contacts.local.json से (git में नहीं)। release में कभी नहीं।
+    sourceSets {
+        debug.assets.srcDirs += ["$buildDir/generated/testContacts"]
+        // ऐप के शब्द (src/i18n.js से) और परीक्षण वाला दुर्घटना-नमूना (data/traces से)
+        main.assets.srcDirs += ["$buildDir/generated/nativeAssets"]
     }
     buildTypes {
         release {
@@ -36,6 +64,9 @@ dependencies {
     implementation "androidx.coordinatorlayout:coordinatorlayout:$androidxCoordinatorLayoutVersion"
     implementation "androidx.core:core-splashscreen:$coreSplashScreenVersion"
     implementation project(':capacitor-android')
+    implementation "com.google.android.gms:play-services-location:21.3.0"
+    implementation "androidx.core:core-ktx:$androidxCoreVersion"
+    testImplementation "org.json:json:20240303"
     testImplementation "junit:junit:$junitVersion"
     androidTestImplementation "androidx.test.ext:junit:$androidxJunitVersion"
     androidTestImplementation "androidx.test.espresso:espresso-core:$androidxEspressoCoreVersion"
@@ -43,6 +74,71 @@ dependencies {
 }
 
 apply from: 'capacitor.build.gradle'
+
+// debug build से पहले परीक्षण-संपर्क की फ़ाइल (हो तो) debug assets में कॉपी
+def copyTestContacts = tasks.register('copyTestContacts') {
+    def src = rootProject.file('../test-contacts.local.json')
+    def out = file("$buildDir/generated/testContacts")
+    outputs.dir out
+    inputs.files(src.exists() ? [src] : [])
+    doLast {
+        delete out
+        out.mkdirs()
+        if (src.exists()) copy { from src; into out; rename { 'test-contacts.json' } }
+    }
+}
+// JS इंजन (src/detector.js) के ताज़ा नतीजे, Kotlin अनुवाद से मिलाने के लिए
+def jsResults = file("$buildDir/generated/jsDetector/js_detector_results.json")
+def genJsResults = tasks.register('genJsDetectorResults', Exec) {
+    def script = rootProject.file('../scripts/js-detector-results.js')
+    inputs.file script
+    inputs.file rootProject.file('../../src/detector.js')
+    inputs.dir rootProject.file('../../data/traces')
+    outputs.file jsResults
+    commandLine 'node', script.absolutePath, jsResults.absolutePath
+}
+// JS नियमों के नमूना-नतीजे (संदेश, DIGIPIN, सड़क, लोकेशन) और ऐप के शब्द (i18n.json)
+def jsFixtures = file("$buildDir/generated/jsDetector/js_fixtures.json")
+def i18nJson = file("$buildDir/generated/jsDetector/i18n.json")
+def genJsFixtures = tasks.register('genJsFixtures', Exec) {
+    def script = rootProject.file('../scripts/js-fixtures.js')
+    inputs.file script
+    inputs.dir rootProject.file('../../src')
+    outputs.file jsFixtures
+    commandLine 'node', script.absolutePath, jsFixtures.absolutePath
+}
+def genI18n = tasks.register('genI18nJson', Exec) {
+    def script = rootProject.file('../scripts/export-i18n.js')
+    inputs.file script
+    inputs.file rootProject.file('../../src/i18n.js')
+    outputs.file i18nJson
+    commandLine 'node', script.absolutePath, i18nJson.absolutePath
+}
+tasks.withType(Test).configureEach {
+    dependsOn genJsResults, genJsFixtures, genI18n
+    systemProperty 'rakshak.jsResults', jsResults.absolutePath
+    systemProperty 'rakshak.jsFixtures', jsFixtures.absolutePath
+    systemProperty 'rakshak.i18n', i18nJson.absolutePath
+}
+
+tasks.matching { it.name == 'mergeDebugAssets' || it.name == 'generateDebugAssets' }.configureEach { dependsOn copyTestContacts }
+
+// Kotlin वाले हिस्से के शब्द: src/i18n.js से i18n.json; और "दुर्घटना-नमूना चलाएँ" के लिए bike_crash_freefall (सिंथेटिक)
+def copyNativeAssets = tasks.register('copyNativeAssets') {
+    dependsOn genI18n
+    def trace = rootProject.file('../../data/traces/bike_crash_freefall.json')
+    def out = file("$buildDir/generated/nativeAssets")
+    inputs.file i18nJson
+    inputs.file trace
+    outputs.dir out
+    doLast {
+        delete out
+        out.mkdirs()
+        copy { from i18nJson; into out }
+        copy { from trace; into out; rename { 'sim_trace.json' } }
+    }
+}
+tasks.matching { it.name ==~ /(merge|generate)(Debug|Release)Assets/ || it.name ==~ /package(Debug|Release)/ }.configureEach { dependsOn copyNativeAssets }
 
 try {
     def servicesJSON = file('google-services.json')

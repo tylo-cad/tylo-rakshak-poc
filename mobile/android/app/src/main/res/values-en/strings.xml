@@ -3,32 +3,4 @@
 <resources>
     <string name="app_name">Rakshak</string>
     <string name="title_activity_main">Rakshak</string>
-    <string name="gate_title">Rakshak needs these permissions</string>
-    <string name="gate_sub">To help you after an accident. Each one says why it is needed. Your name and contacts stay only on this phone.</string>
-    <string name="gate_required">(required)</string>
-    <string name="gate_need_loc">Rakshak cannot continue without precise location.</string>
-    <string name="gate_optional">The app still works without the other permissions, but that feature will not.</string>
-    <string name="p_loc_h">Precise location</string>
-    <string name="p_loc_why">To send the exact accident spot to your family and 112.</string>
-    <string name="p_bg_h">Location all the time</string>
-    <string name="p_bg_why">So the watch keeps running with the phone in your pocket and the screen off. On the next page choose \"Allow all the time\".</string>
-    <string name="p_mic_h">Microphone</string>
-    <string name="p_mic_why">To stop the alarm by saying \"I am fine\". Nothing is recorded.</string>
-    <string name="p_notif_h">Notifications</string>
-    <string name="p_notif_why">To show that the watch is on, and the accident alarm.</string>
-    <string name="p_sms_h">Send SMS</string>
-    <string name="p_sms_why">To send a message to your emergency contacts after an accident.</string>
-    <string name="p_call_h">Make phone calls</string>
-    <string name="p_call_why">To call your emergency contacts after the message.</string>
-    <string name="p_fsi_h">Full-screen alarm on the lock screen</string>
-    <string name="p_fsi_why">So the alarm and the Rahveer card show full screen even when the phone is locked. Turn it on for Rakshak on the next page.</string>
-    <string name="st_ok">Granted</string>
-    <string name="st_no">Not granted yet</string>
-    <string name="st_denied">Denied. Open Settings, then \"Permissions\", and turn it on.</string>
-    <string name="st_na">Not needed separately on this Android version</string>
-    <string name="st_bg_first">Allow precise location first.</string>
-    <string name="btn_allow">Allow</string>
-    <string name="btn_settings">Open settings</string>
-    <string name="btn_special">Open special access</string>
-    <string name="btn_continue">Continue</string>
 </resources>

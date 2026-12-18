@@ -185,6 +185,16 @@ table.res td{border-bottom:1px solid var(--line);padding:5px 4px;vertical-align:
 .mcard .how b{display:block;font-size:15px}
 .mcard .how p{margin:2px 0 0}
 .mcard .err{text-align:left}
+/* Android ऐप (RakshakNative): केवल वहीं दिखने वाले हिस्से */
+.nativeonly{display:none}
+body.native .nativeonly{display:block}
+body.native .nativeonly.grid2{display:grid}
+body.native .webonly{display:none}
+#testBar{flex:1 1 100%;margin:2px -12px -6px;background:var(--accent);color:var(--on-accent);padding:6px 12px;font-weight:700;font-size:14px;line-height:1.35;text-align:center}
+.tog{display:flex;align-items:center;gap:10px;min-height:var(--tap);font-size:16px;font-weight:700;cursor:pointer}
+.tog input{width:24px;height:24px;min-height:0;margin:0;accent-color:var(--accent)}
+.ctog{display:flex;flex-wrap:wrap;gap:0 18px;margin:-4px 0 10px}
+#tmModal{position:fixed;inset:0;z-index:60;background:var(--shade);display:flex;align-items:center;justify-content:center;padding:14px}
 /* डेमो में कोई असली SMS या कॉल न जाए */
 body.autodemo a[href^="tel:"],body.autodemo a[href^="sms:"]{pointer-events:none;opacity:.7}
 /* स्प्लैश: सड़क वाला एनिमेशन */
@@ -215,11 +225,12 @@ body.autodemo a[href^="tel:"],body.autodemo a[href^="sms:"]{pointer-events:none;
   <button id="brandBtn" type="button"><b data-i18n="splash_word"></b><small data-i18n="brand_by"></small></button>
   <span class="badges">
     <span class="badge demo" id="demoBadge" data-i18n="demo_badge" hidden></span>
-    <span class="badge" data-i18n="version"></span>
+    <span class="badge" id="verBadge" data-i18n="version"></span>
     <button id="langBtn" data-i18n="lang_btn" aria-haspopup="true" aria-expanded="false"></button>
   </span>
   <div id="langMenu" hidden></div>
   <div id="demoBar" role="status" hidden><span id="demoText"></span><button id="demoStop" data-i18n="demo_stop"></button></div>
+  <div id="testBar" role="status" data-i18n="tm_bar" hidden></div>
 </header>
 <div class="steps" id="steps"></div>
 <main id="main">
@@ -290,16 +301,40 @@ body.autodemo a[href^="tel:"],body.autodemo a[href^="sms:"]{pointer-events:none;
     <h3 data-i18n="contacts_h"></h3>
     <p class="muted" data-i18n="contacts_p"></p>
     <div id="contacts"></div>
+    <button class="btn amber small" id="tcFill" data-i18n="tc_fill" hidden></button>
   </div>
   <div class="err" id="setupErr" role="alert"></div>
   <button class="btn main" id="saveSetup" data-i18n="setup_save"></button>
   <button class="btn line small" id="testSms" data-i18n="setup_test"></button>
+  <div class="card nativeonly" id="nsCard">
+    <h3 data-i18n="ns_h"></h3>
+    <p class="muted small" data-i18n="version_android"></p>
+    <p><b id="tmState"></b></p>
+    <button class="btn line small" id="tmBtn"></button>
+    <button class="btn dark small" id="nsPerms" data-i18n="ns_perms"></button>
+    <p class="muted" data-i18n="ns_auto_p"></p>
+    <button class="btn line small" id="nsAuto"></button>
+  </div>
+  <div class="card nativeonly" id="oemCard">
+    <h3 data-i18n="oem_h"></h3>
+    <p class="muted" data-i18n="oem_p"></p>
+    <p><b id="oemPhone"></b></p>
+    <p id="oemSteps"></p>
+    <div class="grid2 nativeonly"><button class="btn line small" id="oemAuto" data-i18n="oem_open_auto"></button><button class="btn line small" id="oemBatt" data-i18n="oem_open_batt"></button></div>
+  </div>
 </section>
 
 <!-- यात्रा-पहरा -->
 <section class="screen" id="s-guard" data-title-key="t_guard">
   <h2 data-i18n="guard_h"></h2>
   <div class="note" id="tripCard" hidden><b data-i18n="trip_note"></b><br><span id="wakeS"></span></div>
+  <div class="card nativeonly" id="ngCard">
+    <p><b id="ngState"></b></p>
+    <button class="btn dark" id="ngToggle"></button>
+    <p class="gpsq" id="ngGnss"></p>
+    <p class="muted small" id="ngBaro"></p>
+    <div id="ngSimBox"><button class="btn amber small" id="ngSim" data-i18n="ng_sim"></button><p class="muted small" data-i18n="ng_sim_note"></p></div>
+  </div>
   <div class="card">
     <div class="state"><span class="dot" id="stDot"></span><span id="stText" data-i18n="st_rest"></span></div>
     <p class="roadnow" id="roadNow" hidden></p>
@@ -321,7 +356,20 @@ body.autodemo a[href^="tel:"],body.autodemo a[href^="sms:"]{pointer-events:none;
     </div>
     <p class="muted" id="replayS"></p>
   </div>
-  <div class="card">
+  <div class="card nativeonly" id="nrecCard">
+    <h3 data-i18n="nrec_h"></h3>
+    <p class="muted" data-i18n="nrec_p"></p>
+    <button class="btn dark small" id="nrecBtn" data-i18n="nrec_start"></button>
+    <div class="grid2 nativeonly" id="nrecLabels" hidden>
+      <button class="btn amber" data-lab="pothole" data-i18n="lab_pothole"></button>
+      <button class="btn amber" data-lab="breaker" data-i18n="lab_breaker"></button>
+      <button class="btn amber" data-lab="brake" data-i18n="lab_brake"></button>
+      <button class="btn amber" data-lab="drop" data-i18n="lab_drop"></button>
+    </div>
+    <button class="btn line small" id="nrecShare" data-i18n="nrec_share"></button>
+    <p class="muted" id="nrecS"></p>
+  </div>
+  <div class="card webonly">
     <h3 data-i18n="rec_h"></h3>
     <p class="muted" data-i18n="rec_p"></p>
     <div class="grid2"><button class="btn line small" id="recBtn" data-i18n="rec_start"></button><button class="btn line small" id="recSave" data-i18n="rec_save"></button></div>
@@ -346,6 +394,7 @@ body.autodemo a[href^="tel:"],body.autodemo a[href^="sms:"]{pointer-events:none;
 <!-- मदद (अपने-आप खुलती है) -->
 <section class="screen" id="s-help" data-title-key="t_help">
   <h2 data-i18n="help_h"></h2>
+  <div class="note nativeonly" id="nHelpAuto" data-i18n="n_help_auto" hidden></div>
   <div class="card"><h3 data-i18n="msg_h"></h3><div class="msg" id="msg"></div><p class="muted small" id="helpRoad"></p></div>
   <div class="card" id="helpContactsCard">
     <h3 data-i18n="help_contacts_h"></h3>
@@ -437,12 +486,22 @@ body.autodemo a[href^="tel:"],body.autodemo a[href^="sms:"]{pointer-events:none;
   </div>
 </div>
 
+<!-- परीक्षण मोड बंद करना: दो बार पक्का (Android ऐप) -->
+<div id="tmModal" role="dialog" aria-modal="true" aria-labelledby="tmText" hidden>
+  <div class="mcard">
+    <p class="why" id="tmText"></p>
+    <button class="btn main" id="tmYes"></button>
+    <button class="btn line" id="tmNo" data-i18n="tm_cancel"></button>
+  </div>
+</div>
+
 <script src="src/i18n.js"></script>
 <script src="src/detector.js"></script>
 <script src="src/digipin.js"></script>
 <script src="src/location.js"></script>
 <script src="src/helplines.js"></script>
 <script src="src/roadinfo.js"></script>
+<script src="src/message.js"></script>
 <script src="src/demo-traces.js"></script>
 <script src="src/app.js"></script>
 </body>

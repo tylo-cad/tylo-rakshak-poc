@@ -1,17 +1,19 @@
 {
   "name": "tylo-rakshak-android",
-  "version": "0.4.0-beta",
+  "version": "0.5.0-beta",
   "private": true,
-  "description": "TYLO रक्षक का Android ऐप (Capacitor)। मुख्य वेब-ऐप ऊपर के फ़ोल्डर में है और बिना पैकेज के है; npm पैकेज केवल इस mobile/ फ़ोल्डर में हैं।",
+  "description": "TYLO रक्षक का Android (और iOS ढाँचा) ऐप (Capacitor 7)। मुख्य वेब-ऐप ऊपर के फ़ोल्डर में है और बिना पैकेज के है; npm पैकेज केवल इस mobile/ फ़ोल्डर में हैं।",
   "license": "MIT",
   "scripts": {
     "copy-web": "node scripts/copy-web.js",
     "sync": "node scripts/copy-web.js && npx cap sync android",
-    "apk": "node scripts/copy-web.js && npx cap sync android && node scripts/build-apk.js"
+    "apk": "node scripts/copy-web.js && npx cap sync android && node scripts/build-apk.js",
+    "ios": "node scripts/copy-web.js && npx cap sync ios"
   },
   "dependencies": {
     "@capacitor/android": "7.6.11",
-    "@capacitor/core": "7.6.11"
+    "@capacitor/core": "7.6.11",
+    "@capacitor/ios": "7.6.11"
   },
   "devDependencies": {
     "@capacitor/cli": "7.6.11"

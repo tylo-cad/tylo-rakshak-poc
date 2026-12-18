@@ -32,3 +32,15 @@ desktop.ini
 recordings/
 tylo-trip-*.json
 tylo-log.json
+
+# असली यात्राओं का डेटा (असली लोकेशन), git में नहीं
+data/field/
+# परीक्षण वाले असली फोन नंबर
+*.local.json
+
+# कोई key, keystore या पासवर्ड कभी git में नहीं
+*.jks
+*.keystore
+*.p12
+local.properties
+secrets.properties

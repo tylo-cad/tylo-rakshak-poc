@@ -1,6 +1,6 @@
 // बिना इंटरनेट भी ऐप खुले: ज़रूरी फ़ाइलें फोन में सहेजना। कोई ऐप-फ़ाइल बदले तो कैश का नाम बदलें।
-const C = 'tylo-rakshak-beta-v4';
-const FILES = ['./', './index.html', './manifest.json', './icon.svg', './src/i18n.js', './src/app.js', './src/detector.js', './src/digipin.js', './src/location.js', './src/helplines.js', './src/roadinfo.js', './src/demo-traces.js'];
+const C = 'tylo-rakshak-beta-v6';
+const FILES = ['./', './index.html', './manifest.json', './icon.svg', './src/i18n.js', './src/app.js', './src/detector.js', './src/digipin.js', './src/location.js', './src/helplines.js', './src/roadinfo.js', './src/message.js', './src/demo-traces.js'];
 self.addEventListener('install', (e) => e.waitUntil(caches.open(C).then((c) => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== C).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', (e) => {

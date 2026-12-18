@@ -33,4 +33,7 @@ for (const f of FILES) {
   count++;
 }
 for (const d of DIRS) count += copyDir(path.join(ROOT, d), path.join(OUT, d));
+// Android की अपनी स्क्रीनों के शब्द: src/i18n.js से JSON (एक ही स्रोत)
+require('child_process').execFileSync(process.execPath, [path.join(__dirname, 'export-i18n.js'), path.join(OUT, 'i18n.json')]);
+count++;
 console.log('वेब-ऐप की ' + count + ' फ़ाइलें mobile/www में कॉपी हुईं');

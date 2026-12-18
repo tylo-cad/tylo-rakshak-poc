@@ -1,7 +1,7 @@
 # TYLO रक्षक बीटा: Claude Code के लिए निर्देश
 
 ## प्रोजेक्ट क्या है
-- TYLO रक्षक का बीटा PoC: फोन के सेंसर और GPS से सड़क दुर्घटना पहचानकर, 15 सेकंड की गिनती के बाद आपात संदेश तैयार करने वाला वेब-ऐप (PWA), 5 भाषाओं में: हिंदी (पहली), English, বাংলা, मराठी, தமிழ்। अभी का संस्करण: बीटा 0.4।
+- TYLO रक्षक का बीटा PoC: फोन के सेंसर और GPS से सड़क दुर्घटना पहचानकर, 15 सेकंड की गिनती के बाद आपात संदेश तैयार करने वाला वेब-ऐप (PWA), 5 भाषाओं में: हिंदी (पहली), English, বাংলা, मराठी, தமிழ்। अभी का संस्करण: वेब बीटा 0.4, Android बीटा 0.5 (versionCode `mobile/android/app/build.gradle` में; हर नई APK पर 1 बढ़ाएँ)।
 - यह IIT मद्रास CoERS रोड सेफ्टी हैकाथॉन 2027 के लिए है, थीम 3 (दुर्घटना के बाद आपात देखभाल)। जमा करने की अंतिम तिथि 20 दिसंबर 2026 है।
 - संस्थापक: आशीष पांडे, TYLO, बाँदा।
 
@@ -20,15 +20,17 @@
 - `src/detector.js`: पहचान के नियम। ब्राउज़र और Node.js, दोनों में यही चलता है
 - `src/location.js`: GPS की सफ़ाई (250 km/h से तेज़ छलांग हटाना, 50 मीटर से कमज़ोर रीडिंग केवल गति के लिए, Kalman फ़िल्टर, आखिरी 3 गति का मध्यमान, दुर्घटना की सबसे सटीक जगह)। ब्राउज़र और Node.js, दोनों में यही चलता है
 - `src/digipin.js`: India Post की DIGIPIN विधि (जाँच: 28.622788, 77.213033 = 39J-49L-L8T4)
-- `src/i18n.js`: ऐप के सारे शब्द (337 कुंजियाँ), 5 भाषाओं (hi, en, bn, mr, ta) में, आवाज़ से रद्द करने के शब्द और मदद-संदेश का अंग्रेज़ी पैराग्राफ (`EN_MSG`)
+- `src/i18n.js`: ऐप के सारे शब्द (515 कुंजियाँ, Android के शब्द भी), 5 भाषाओं (hi, en, bn, mr, ta) में, आवाज़ से रद्द करने के शब्द और मदद-संदेश का अंग्रेज़ी पैराग्राफ (`EN_MSG`)
 - `src/roadinfo.js`: Nominatim reverse (`namedetails=1` के साथ) से सड़क का नाम, NH/SH नंबर, इलाका और सड़क का वर्ग (एक्सप्रेसवे, राष्ट्रीय राजमार्ग, राज्य राजमार्ग, सामान्य); Overpass से 5 किमी के अस्पताल। उपयोग-नीति: अनुरोधों में कम से कम 1.1 सेकंड, cache, दोहरा अनुरोध नहीं; अस्पताल की समय-सीमा 8 सेकंड। गलती या बिना इंटरनेट पर `null`। ब्राउज़र और Node.js, दोनों में
 - `src/helplines.js`: 112, 108, 1033 और e-RaktKosh, हर एक के स्रोत के साथ, और सड़क के वर्ग के हिसाब से नंबरों का क्रम। कोई नंबर बिना पक्के स्रोत के न जोड़ें
+- `src/message.js`: मदद-संदेश बनाना; Kotlin का `core/Message.kt` इससे हूबहू मिलता है (JUnit जाँचता है)
 - `src/app.js`: स्क्रीनें, टैब, अनुमति-कार्ड, डेमो मोड, भाषा, सेंसर, GPS, अलार्म, आवाज़, संदेश, राहवीर मोड, लॉग, रिकॉर्डर, Wake Lock, स्वचालित डेमो
 - `src/demo-traces.js`: ऐप के डेमो के 2 नमूने। इसे हाथ से न बदलें, `tools/generate_traces.js` बनाता है
 - `data/traces/*.json`: 11 सिंथेटिक नमूने
 - `tools/run_tests.js`: परीक्षण चलाकर `results/results.md` बनाता है
 - `tools/test_location.js`: नकली GPS रीडिंग से `src/location.js` की जाँच
-- `tools/check_i18n.js`: अनुवाद की जाँच (हर कुंजी पाँचों भाषाओं में, कोई खाली नहीं, इस्तेमाल हुई हर कुंजी मौजूद, `index.html` में कोई सीधा शब्द नहीं)
+- `tools/check_i18n.js`: अनुवाद की जाँच (हर कुंजी पाँचों भाषाओं में, कोई खाली नहीं, इस्तेमाल हुई हर कुंजी मौजूद, Kotlin की `t("...")` और `K(...)` कुंजियाँ भी, `index.html` में कोई सीधा शब्द नहीं)
+- `tools/evaluate_trips.js` (`npm run trips`): `data/field/` (git में नहीं) की असली यात्राओं से `results/field_results.md`; डेटा न हो तो "असली यात्रा-डेटा जमा किया जा रहा है"
 - `tools/test_roadinfo.js`: नकली Nominatim और Overpass जवाबों से `src/roadinfo.js` और `src/helplines.js` की जाँच
 - `README.md`: हैकाथॉन के 8 हिस्सों वाला हिंदी README
 - `LICENSE`: MIT लाइसेंस
@@ -54,15 +56,30 @@
 - अनुवाद-जाँच: `node tools/check_i18n.js` (अपेक्षित नतीजा: "अनुवाद-जाँच सही: 7/7")
 - सड़क-जाँच: `node tools/test_roadinfo.js` (अपेक्षित नतीजा: "सड़क-जाँच सही: 38/38")
 - चारों एक साथ: `npm test`
-- `src/location.js` बदले तो `node tools/test_location.js` चलाएँ और नतीजा बताएँ। `sw.js` की कैश-सूची में नई फ़ाइल जोड़ें और कैश का नाम बदलें (अभी v4)। कोई भी ऐप-फ़ाइल बदले, तब भी कैश का नाम बदलें।
+- `src/location.js` बदले तो `node tools/test_location.js` चलाएँ और नतीजा बताएँ। `sw.js` की कैश-सूची में नई फ़ाइल जोड़ें और कैश का नाम बदलें (अभी v6)। कोई भी ऐप-फ़ाइल बदले, तब भी कैश का नाम बदलें।
 - कंप्यूटर पर ऐप: `python -m http.server 8080`, फिर ब्राउज़र में http://localhost:8080 (कंप्यूटर पर सेंसर नहीं, इसलिए http://localhost:8080/?demo=1) (Mac और Linux पर `python3 -m http.server 8080`)
 - प्रकाशन: GitHub repository `tylo-rakshak-poc` (Public), Settings › Pages › Branch: main, folder: / (root)
 
-## Android ऐप (`mobile/`, Capacitor 7)
+## Android ऐप: Android बीटा 0.5 (`mobile/`, Capacitor 7)
 - वेब-ऐप वही है: `mobile/scripts/copy-web.js` ऊपर की `index.html`, `manifest.json`, `icon.svg`, `sw.js` और `src/` को `mobile/www/` में कॉपी करता है। वेब-ऐप की कोई फ़ाइल `mobile/` में हाथ से न बदलें; बदलाव ऊपर करें, फिर दोबारा कॉपी करें।
 - appId `in.tylo.rakshak`, नाम रक्षक, minSdk 28, targetSdk और compileSdk 35 (`mobile/android/variables.gradle`)। Capacitor 8 या 9 पर न जाएँ, वे SDK 36 माँगते हैं।
-- अनुमति-द्वार: `mobile/android/app/src/main/java/in/tylo/rakshak/PermissionGateActivity.java`। ऐप यहीं से खुलता है: सटीक लोकेशन (ज़रूरी), हर समय लोकेशन, माइक, सूचना, SMS, कॉल, लॉक-स्क्रीन पर पूरी स्क्रीन। मना होने पर "सेटिंग खोलें"।
-- अनुमति-द्वार के शब्द `mobile/scripts/gate-strings.js` में, पाँचों भाषाओं में। वहीं बदलें, फिर `node scripts/gate-strings.js`; `res/values*/strings.xml` हाथ से न बदलें।
+- कोई सर्वर या Firebase नहीं। सारा native काम Kotlin plugin **RakshakNative** में (`mobile/android/app/src/main/java/in/tylo/rakshak/`):
+  - `RakshakNativePlugin.kt`: वेब से पुल (`Capacitor.nativePromise('RakshakNative', ...)`, बिना npm)
+  - `PermissionGateActivity.kt`: अनुमति-द्वार। ज़रूरी: सटीक लोकेशन, हर समय लोकेशन, सेंसर। बाकी वैकल्पिक, होम पर "अभी चालू करें"
+  - `GuardService.kt`: Foreground Service, सेंसर, Fused लोकेशन, उपग्रह, बैरोमीटर (केवल लॉग), रिकॉर्डर, 5 सेकंड आवाज़-जाँच (केवल memory)
+  - `Alarm.kt`: लॉक-स्क्रीन अलार्म, गिनती, बोलकर रद्द, TTS
+  - `Emergency.kt`: अपने-आप SMS (कई हिस्से, 30 सेकंड पर फिर कोशिश, 10 मिनट) और बारी-बारी कॉल
+  - `RahveerActivity.kt`, `Ble.kt` (बिना नेटवर्क SOS, कौन SMS भेजे), `Lookup.kt` (Nominatim, Mappls, Overpass), `Receivers.kt`, `Base.kt`
+  - `core/`: शुद्ध Kotlin (Detector, Message, Geo, Road, Mesh, I18n, ServerBridge)। JS से हूबहू; `src/detector.js` या `src/message.js` बदले तो Kotlin भी बदलें
+- **सुरक्षा के 3 नियम:**
+  1. परीक्षण मोड शुरू से चालू: SMS "[परीक्षण, असली दुर्घटना नहीं]" से शुरू, 112 और 108 पर कभी अपने-आप कॉल नहीं, लाल पट्टी; बंद करने के लिए दो बार पक्का।
+  2. परीक्षण नंबर केवल `mobile/test-contacts.local.json` (git में नहीं)। "परीक्षण संपर्क भरें" केवल debug APK में।
+  3. कोई key, keystore या पासवर्ड git में नहीं।
+- अनुमति-द्वार और Android स्क्रीनों के शब्द `src/i18n.js` से आते हैं (build में `i18n.json` बनती है)। `mobile/scripts/gate-strings.js` अब केवल ऐप का नाम बनाता है; `res/values*/strings.xml` हाथ से न बदलें।
 - APK बनाना: `mobile` फ़ोल्डर में `npm run apk` (वेब-फ़ाइलें कॉपी, sync, फिर debug APK)। JDK 21 चाहिए; स्क्रिप्ट उसे अपने-आप ढूँढती है। APK: `mobile/android/app/build/outputs/apk/debug/app-debug.apk`
-- गुप्त चीज़ें (जैसे Mappls key) केवल `mobile/android/secrets.properties` या `local.properties` में, जो git में नहीं जाते। key कोड में कभी नहीं।
-- अभी बाकी (भाग B): foreground service, GNSS उपग्रह, लॉक-स्क्रीन अलार्म, अपने-आप SMS और कॉल, Mappls, emulator परीक्षण। Emulator परीक्षण अभी रुके हैं, जब तक आशीष न कहें।
+- Kotlin परीक्षण: `mobile/android` में `.\gradlew.bat testDebugUnitTest` (अपेक्षित: 18 परीक्षण सही, Kotlin पहचान 10/11, JS से फ़र्क 0)
+- Mappls key केवल `mobile/android/local.properties` में `MAPPLS_KEY=...`; key न हो तो OpenStreetMap। key कोड में कभी नहीं।
+- 112 पर SMS का बटन नहीं है: पक्का सरकारी तरीका नहीं मिला।
+- iOS: `mobile/ios/` में ढाँचा; Mac और Xcode चाहिए, जाँच नहीं हुई।
+- Emulator: API 28 और 35 पर "परीक्षण दुर्घटना" पूरी चली (README में तालिका)। बाकी: API 30/33/34 (image डाउनलोड होनी है), असली फोन पर परीक्षण।
+- emulator पर परीक्षण दुर्घटना: `adb root`, फिर `adb shell am start-foreground-service -n in.tylo.rakshak/.GuardService -a in.tylo.rakshak.GUARD_SIM` (केवल परीक्षण मोड में चलता है)
