@@ -195,6 +195,9 @@ object Sound {
     }
 
     /** राहवीर: छोटी तेज़ आवाज़ और कंपन */
+    /** छोटा कंपन (गति-चेतावनी, रात की सलाह) */
+    fun buzz(c: Context, pattern: LongArray) { runCatching { vibrator(c)?.vibrate(VibrationEffect.createWaveform(pattern, -1)) } }
+
     fun pulse(c: Context) {
         ensureTone()
         runCatching { tone?.startTone(ToneGenerator.TONE_CDMA_ALERT_CALL_GUARD, 500) }
@@ -219,14 +222,21 @@ object Tts {
             tts = TextToSpeech(c.applicationContext) { st ->
                 ready = st == TextToSpeech.SUCCESS
                 if (ready) {
-                    val l = Store.lang(c)
-                    val r = runCatching { tts?.setLanguage(Locale(l, "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
-                    langOk = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
+                    setLang(c)
                     pending?.let { speak(it.first, it.second) }
                 }
                 pending = null
             }
-        } else if (ready) speak(text, usage) else pending = text to usage
+        } else if (ready) { setLang(c); speak(text, usage) } else pending = text to usage
+    }
+
+    private var curLang: String? = null
+    private fun setLang(c: Context) {
+        val l = Store.lang(c)
+        if (l == curLang) return
+        val r = runCatching { tts?.setLanguage(Locale(l, "IN")) ?: TextToSpeech.LANG_NOT_SUPPORTED }.getOrDefault(TextToSpeech.LANG_NOT_SUPPORTED)
+        langOk = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED
+        curLang = l
     }
 
     private fun speak(text: String, usage: Int) {

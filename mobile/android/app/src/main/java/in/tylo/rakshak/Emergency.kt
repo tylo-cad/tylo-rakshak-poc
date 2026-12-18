@@ -58,7 +58,9 @@ object Emergency {
             val s = JsMath.round(cl.ageS)
             if (cl.method == "weak") note = "msg_weak" to mapOf("s" to s) else if (!cl.fresh) note = "msg_stale" to mapOf("s" to s)
         }
+        if (cl != null && lang != "en") Lookup.prefetchRoad(c, cl.lat, cl.lon, "en") // अंग्रेज़ी पैराग्राफ के लिए सड़क अंग्रेज़ी में
         val look = cl?.let { Lookup.road(c, it.lat, it.lon, lang, 6000) }
+        val lookEn = if (cl != null && lang != "en") Lookup.road(c, cl.lat, cl.lon, "en", 2500) else null
         val sevEngine = e?.severity ?: 0L
         val sev = AudioCues.adjust(sevEngine, bonus)
         if (e != null) NLog.add(c, "sev", "ev_n_sev", jo("a" to sevEngine, "b" to bonus, "c" to sev))
@@ -67,6 +69,7 @@ object Emergency {
             name = P.name, vehicle = e?.vehicle ?: P.vehicle, people = P.people, fuel = P.fuel, blood = P.blood, med = P.med,
             countdown = e?.countdown ?: 15, lat = cl?.lat, lon = cl?.lon, acc = cl?.acc, note = note,
             place = look?.road?.place ?: "", addr = look?.addr ?: "", time = Message.fmtDateTime(now),
+            placeEn = lookEn?.road?.place ?: "",
         ))
         val help = jo(
             "kind" to kind, "msg" to msg, "at" to NLog.iso(now), "test" to test, "sev" to sev,

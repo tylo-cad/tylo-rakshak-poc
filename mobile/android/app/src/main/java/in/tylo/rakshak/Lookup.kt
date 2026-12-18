@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit
  * यहाँ केवल लोकेशन (अक्षांश, देशांतर) जाती है; नाम, नंबर या चिकित्सा जानकारी कभी नहीं।
  */
 object Lookup {
-    const val UA = "TYLO-Rakshak-Android/0.5 (+https://github.com/tylo-cad/tylo-rakshak-poc)"
+    const val UA = "TYLO-Rakshak-Android/0.6 (+https://github.com/tylo-cad/tylo-rakshak-poc)"
     private const val NOMINATIM = "https://nominatim.openstreetmap.org/reverse"
     private const val OVERPASS = "https://overpass-api.de/api/interpreter"
     private const val MAPPLS = "https://search.mappls.com/search/address/rev-geocode"
@@ -49,6 +49,9 @@ object Lookup {
         val key = cell(lat, lon, 0.001) + ":" + lang
         return roads.computeIfAbsent(key) { ex.submit<Look?> { fetchRoad(c, lat, lon, lang) } }
     }
+
+    /** केवल सड़क पहले से पूछ लेना (जैसे अंग्रेज़ी पैराग्राफ के लिए अंग्रेज़ी में) */
+    fun prefetchRoad(c: Context, lat: Double, lon: Double, lang: String) { roadAsync(c.applicationContext, lat, lon, lang) }
 
     private fun placesAsync(c: Context, lat: Double, lon: Double, lang: String): Future<Places?> {
         val key = cell(lat, lon, 0.005) + ":" + lang

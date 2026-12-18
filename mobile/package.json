@@ -1,6 +1,6 @@
 {
   "name": "tylo-rakshak-android",
-  "version": "0.5.0-beta",
+  "version": "0.6.0-beta",
   "private": true,
   "description": "TYLO रक्षक का Android (और iOS ढाँचा) ऐप (Capacitor 7)। मुख्य वेब-ऐप ऊपर के फ़ोल्डर में है और बिना पैकेज के है; npm पैकेज केवल इस mobile/ फ़ोल्डर में हैं।",
   "license": "MIT",

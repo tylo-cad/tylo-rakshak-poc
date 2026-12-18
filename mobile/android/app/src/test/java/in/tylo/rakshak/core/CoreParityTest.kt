@@ -36,7 +36,7 @@ class CoreParityTest {
                 name = o.getString("name"), vehicle = o.getString("vehicle"), people = o.getInt("people"), fuel = o.getString("fuel"),
                 blood = o.getString("blood"), med = o.getString("med"), countdown = o.getInt("countdown"),
                 lat = o.getDouble("lat"), lon = o.getDouble("lon"), acc = o.dn("acc"), note = note,
-                place = o.getString("place"), addr = o.getString("addr"), time = o.getString("time"),
+                place = o.getString("place"), addr = o.getString("addr"), time = o.getString("time"), placeEn = o.optString("placeEn", ""),
             )
             assertEquals("संदेश ${i + 1} (${inp.lang}, ${inp.kind})", c.getString("output"), Message.compose(I, inp))
         }

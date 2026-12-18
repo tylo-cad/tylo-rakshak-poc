@@ -50,6 +50,7 @@ class RakshakNativePlugin : Plugin() {
     @PluginMethod
     fun setProfile(call: PluginCall) {
         call.getObject("profile")?.let { Store.setProfile(context, JSONObject(it.toString())) }
+        call.getObject("speed")?.let { Store.setSpeed(context, JSONObject(it.toString())) }
         call.getString("lang")?.let { if (it in Lang.i18n(context).langs) { Store.setLang(context, it); Notif.channels(context) } }
         ok(call)
     }

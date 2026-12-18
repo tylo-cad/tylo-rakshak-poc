@@ -26,6 +26,8 @@ import android.widget.TextView
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import `in`.tylo.rakshak.core.I18n
+import `in`.tylo.rakshak.core.Speed
+import `in`.tylo.rakshak.core.SpeedCfg
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -86,6 +88,13 @@ object Store {
 
     fun profile(c: Context): Profile = Profile.parse(p(c).getString("profile", null)?.let { runCatching { JSONObject(it) }.getOrNull() })
     fun setProfile(c: Context, j: JSONObject) = p(c).edit().putString("profile", j.toString()).apply()
+
+    /** तेज़ गति की चेतावनी की सेटिंग (वेब-ऐप की सेटिंग से आती है; न हो तो बाइक 60, कार 80, राजमार्ग पर कार 100) */
+    fun speed(c: Context): SpeedCfg {
+        val j = p(c).getString("speed", null)?.let { runCatching { JSONObject(it) }.getOrNull() } ?: return Speed.DEFAULTS
+        return Speed.normalize(j.opt("on"), j.opt("bike"), j.opt("car"), j.opt("carNh"))
+    }
+    fun setSpeed(c: Context, j: JSONObject) = p(c).edit().putString("speed", j.toString()).apply()
 
     fun asked(c: Context, k: String) = p(c).getBoolean("asked_$k", false)
     fun setAsked(c: Context, k: String) = p(c).edit().putBoolean("asked_$k", true).apply()

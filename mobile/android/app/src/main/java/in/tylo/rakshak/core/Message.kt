@@ -26,6 +26,8 @@ data class MsgInput(
     val place: String,
     val addr: String,
     val time: String,
+    /** अंग्रेज़ी पैराग्राफ के लिए सड़क अंग्रेज़ी में (वैकल्पिक; message.js का placeEn) */
+    val placeEn: String = "",
 )
 
 object Message {
@@ -73,7 +75,7 @@ object Message {
         lines.add(t("msg_med", mapOf("b" to o.blood.ifEmpty { t("msg_unknown") }, "m" to o.med.ifEmpty { t("rv_none") })))
         lines.add(if (o.kind == "sos") t("msg_ask_sos") else t("msg_ask"))
         if (o.lang != "en") {
-            val enPlace = listOf(place, o.addr).filter { it.isNotEmpty() }.joinToString("; ")
+            val enPlace = listOf(o.placeEn.ifEmpty { place }, o.addr).filter { it.isNotEmpty() }.joinToString("; ")
             val en = I.fill(
                 I.enMsg(o.kind),
                 mapOf("name" to o.name.ifEmpty { I.t("en", "msg_user") }, "place" to enPlace.ifEmpty { I.enMsg("place_na") }, "url" to url.ifEmpty { "-" }, "dp" to dp),

@@ -111,7 +111,10 @@ object Oem {
         } else if (what == "bt") {
             tries.add(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
         } else {
-            tries.add(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${c.packageName}")))
+            // छूट पहले से मिली हो तो Android माँगने वाला पॉप-अप तुरंत बंद कर देता है (कुछ नहीं दिखता): तब सीधे बैटरी की सूची
+            val pm = c.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(c.packageName))
+                tries.add(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:${c.packageName}")))
             tries.add(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
         }
         tries.add(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:${c.packageName}")))

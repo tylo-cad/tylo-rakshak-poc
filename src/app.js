@@ -1,4 +1,4 @@
-/* TYLO रक्षक बीटा 0.4: स्क्रीनें, टैब, अनुमति-कार्ड, सेंसर, अलार्म, सड़क-पहचान, अस्पताल, मदद-संदेश, राहवीर मोड
+/* TYLO रक्षक बीटा 0.6: स्क्रीनें, टैब, अनुमति-कार्ड, सेंसर, अलार्म, सड़क-पहचान, अस्पताल, मदद-संदेश, राहवीर मोड
  * हर दिखने वाला शब्द src/i18n.js से आता है: t('कुंजी') या L('कुंजी')। L केवल कुंजी लौटाता है,
  * ताकि tools/check_i18n.js हर इस्तेमाल हुई कुंजी पकड़ सके।
  * पहचान के नियम src/detector.js में हैं; यहाँ उन्हें बदला नहीं जाता।
@@ -80,6 +80,9 @@
     if (!I.LANGS.some((l) => l.code === code)) return;
     lang = code;
     if (save) store.set('lang', code);
+    if (demoMode && profile.demo) { profile = demoProfile(); renderSetup(); }
+    if (curRoad && curRoad.demo) curRoad = demoRoad();
+    if (lastHelp && lastHelp.road && lastHelp.road.demo) lastHelp.road = demoRoad();
     translateAll();
     buildSteps(); go(cur, true);
     renderLangButtons();
@@ -165,25 +168,65 @@
   $('tourBtn').onclick = () => setTour(true);
   $('tourClose').onclick = () => setTour(false);
   $('prevBtn').onclick = () => { const i = ORDER.indexOf(cur); if (i > 0) go(ORDER[i - 1]); };
+  // "डेमो देखें": "अगला" कुछ सहेजता या जाँचता नहीं, केवल अगली स्क्रीन दिखाता है।
+  // पहरा स्क्रीन पर एक बार दुर्घटना-नमूना चलता है; अलार्म खुलने तक दोबारा दबाने का कोई असर नहीं।
+  let tourCrash = false;
   $('nextBtn').onclick = () => {
-    if (cur === 'setup') return saveSetup(true);
-    if (cur === 'guard') return replay('bike_crash_freefall');
-    if (cur === 'alarm') return finishAlarm('manual_next');
+    if (cur === 'guard') {
+      if (alarm) { go('alarm'); return; }
+      if (tourCrash || playing) return;
+      tourCrash = true;
+      playTrace('bike_crash_freefall', 3000).then(() => {
+        tourCrash = false;
+        if (!alarm && cur === 'guard') go('alarm'); // किसी कारण अलार्म न खुले, तब भी टूर आगे बढ़े
+      });
+      return;
+    }
+    if (cur === 'alarm') { if (alarm) return finishAlarm('manual_next'); go('help'); return; }
     if (cur === 'rv' && rvActive) exitRvMode(true);
     const i = ORDER.indexOf(cur);
     go(i === ORDER.length - 1 ? 'home' : ORDER[i + 1]);
   };
 
   // ---------- छिपा डेमो मोड: लिंक में ?demo=1, या "रक्षक" नाम पर 5 बार जल्दी-जल्दी ----------
-  let demoMode = false;
+  let demoMode = false, realProfile = null;
+  const emptyContact = () => ({ n: '', p: '', r: '', sms: true, call: true });
+  /** डेमो की नमूना-प्रोफ़ाइल: नंबर नकली हैं (9999999999, 8888888888), डेमो में SMS और कॉल बंद */
+  function demoProfile() {
+    return {
+      demo: true, name: t('demo_name'), vehicle: 'bike', blood: 'B+', med: '', people: 1, fuel: '',
+      contacts: [
+        { n: t('demo_contact', { i: 1 }), p: '9999999999', r: '', sms: true, call: true },
+        { n: t('demo_contact', { i: 2 }), p: '8888888888', r: '', sms: true, call: true },
+        emptyContact(), emptyContact(), emptyContact(),
+      ],
+    };
+  }
   function setDemo(on) {
-    demoMode = !!on;
+    on = !!on;
+    if (on === demoMode) return;
+    demoMode = on;
     body.classList.toggle('demo', demoMode);
     $('demoBadge').hidden = !demoMode;
-    if (demoMode) { log('demo', L('ev_demo')); if (flow && !flow.fix) closeFlow(); }
-    renderHome();
+    if (demoMode) {
+      realProfile = profile; profile = demoProfile(); // असली प्रोफ़ाइल को छुआ नहीं (localStorage वैसा ही)
+      log('demo', L('ev_demo')); if (flow && !flow.fix) closeFlow();
+    } else {
+      if (realProfile) profile = realProfile;
+      realProfile = null;
+      if (curRoad && curRoad.demo) { curRoad = null; updateRoadLine(); }
+      if (lastHelp && lastHelp.demoRun) lastHelp = null;
+    }
+    det = newDetector();
+    renderSetup(); renderHome(); fillRv();
     if (lastHelp) renderHelp();
   }
+  /** डेमो में (या स्वचालित डेमो में) कोई असली SMS या कॉल नहीं */
+  const blocked = () => demoMode || !!auto;
+  document.addEventListener('click', (e) => {
+    const a = e.target && e.target.closest ? e.target.closest('a[href^="sms:"],a[href^="tel:"]') : null;
+    if (a && blocked()) { e.preventDefault(); e.stopPropagation(); toast(L('demo_blocked')); }
+  }, true);
   let taps = [];
   $('brandBtn').onclick = () => {
     const now = Date.now();
@@ -279,6 +322,7 @@
       name: $('fName').value.trim(), vehicle: $('fVehicle').value, blood: $('fBlood').value, med: $('fMed').value.trim(),
       people: +$('fPeople').value || 1, fuel: $('fFuel').value, contacts: r.contacts,
     };
+    if (demoMode) { det = newDetector(); log('setup', L('ev_setup'), { v: { k: vehKey(profile.vehicle) }, n: profile.contacts.filter((c) => c.p).length }); toast(L('setup_demo_saved')); go(fromTour === true ? 'guard' : 'home'); return true; }
     store.set('profile', profile); det = newDetector();
     nativeSync();
     log('setup', L('ev_setup'), { v: { k: vehKey(profile.vehicle) }, n: profile.contacts.filter((c) => c.p).length });
@@ -288,7 +332,7 @@
   }
   $('saveSetup').onclick = () => saveSetup(body.classList.contains('tour'));
   $('testSms').onclick = () => {
-    if (auto) { toast(L('demo_blocked')); return; }
+    if (blocked()) { toast(L('demo_blocked')); return; }
     const r = readContacts();
     showErrors(r.errors);
     if (r.errors.length) return;
@@ -318,8 +362,8 @@
   }
   function handle(evts, src) {
     for (const e of evts) {
-      if (e.type === 'armed') { guardOn = true; setState('armed', L('st_armed')); log('armed', L('ev_armed'), { src }); }
-      if (e.type === 'disarmed') { guardOn = false; setState('', L('st_rest')); log('disarmed', L('ev_disarmed')); }
+      if (e.type === 'armed') { guardOn = true; setState('armed', L('st_armed')); log('armed', L('ev_armed'), { src }); if (src && src.k === 'src_real') nightCheck(); }
+      if (e.type === 'disarmed') { guardOn = false; setState('', L('st_rest')); log('disarmed', L('ev_disarmed')); if (!tripOn) nightGiven = false; }
       if (e.type === 'candidate') setState('eval', L('st_eval'), { g: e.peak });
       if (e.type === 'rejected') { setState('armed', L('st_armed')); log('rejected', L('ev_rejected'), { g: e.peakG, why: reasonOf(e.reason), src }); }
       if (e.type === 'crash') {
@@ -389,7 +433,9 @@
   function updateRoadLine() {
     const el = $('roadNow');
     if (!curRoad || !curRoad.short) { el.hidden = true; return; }
-    el.hidden = false; setT(el, L('road_now'), { r: curRoad.short });
+    el.hidden = false;
+    if (curRoad.demo) setParts(el, [[L('road_now'), { r: curRoad.short }], [L('demo_data')]]);
+    else setT(el, L('road_now'), { r: curRoad.short });
   }
 
   // ---------- अनुमतियाँ: बीच स्क्रीन पर एक-एक कार्ड, केवल "अनुमति दें" ----------
@@ -568,7 +614,49 @@
     hzCount = 0;
     if (cur === 'guard') { drawChart(); updateGpsLine(); if (!playing) { const v = loc.speedKmh(Date.now()); $('kSpeed').textContent = v == null ? '–' : Math.round(v); } }
     if (cur === 'home') renderHome();
+    speedTick(Date.now());
   }, 1000);
+
+  // ---------- तेज़ गति की चेतावनी (src/speed.js; पहचान-इंजन के नियम इससे नहीं बदलते) ----------
+  // Android ऐप में यह काम पहरा-सेवा (core/Speed.kt) करती है, स्क्रीन बंद होने पर भी।
+  let speedCfg = TyloSpeed.normalize(store.get('speed', null));
+  const speedW = new TyloSpeed.SpeedWarner();
+  let nightGiven = false;
+  function speedTick(now) {
+    if (NATIVE || playing || auto || !speedCfg.on || !(tripOn || guardOn)) { speedW.overSince = null; return; }
+    const lim = TyloSpeed.limitFor(speedCfg, profile.vehicle, curRoad ? curRoad.cls : 'unknown');
+    const v = speedW.push(now, loc.speedKmh(now), lim);
+    if (v != null) {
+      speak(t('speed_speak', { v })); vibrate([300, 150, 300, 150, 300]); toast(L('speed_warn'), { v });
+      log('speed', L('ev_speed'), { v, lim });
+    }
+  }
+  /** रात 10 से सुबह 6 के बीच यात्रा शुरू हो, तो एक बार सलाह */
+  function nightCheck() {
+    if (NATIVE || nightGiven || !speedCfg.on || !TyloSpeed.isNight(new Date().getHours())) return;
+    nightGiven = true;
+    speak(t('night_warn')); vibrate([200, 100, 200]); toast(L('night_warn'));
+    log('night', L('ev_night'));
+  }
+  const SPF = ['spBike', 'spCar', 'spCarNh'];
+  function renderSpeed() {
+    $('spOn').checked = speedCfg.on; $('spBike').value = speedCfg.bike; $('spCar').value = speedCfg.car; $('spCarNh').value = speedCfg.carNh;
+    SPF.forEach((id) => $(id).classList.remove('bad')); setT($('spErr'), null);
+  }
+  function saveSpeed() {
+    const vals = SPF.map((id) => $(id).value.trim());
+    const bad = vals.map((v) => !TyloSpeed.validLimit(v));
+    SPF.forEach((id, i) => $(id).classList.toggle('bad', bad[i]));
+    if (bad.some(Boolean)) { setT($('spErr'), L('sp_bad')); return false; }
+    setT($('spErr'), null);
+    speedCfg = TyloSpeed.normalize({ on: $('spOn').checked, bike: +vals[0], car: +vals[1], carNh: +vals[2] });
+    store.set('speed', speedCfg); speedW.reset(); nativeSync();
+    log('speedcfg', L('ev_sp_cfg'), { s: speedCfg.on ? { k: L('sp_cfg_on'), v: { b: speedCfg.bike, c: speedCfg.car, h: speedCfg.carNh } } : { k: L('sp_cfg_off') } });
+    toast(L('sp_saved'));
+    return true;
+  }
+  $('spSave').onclick = saveSpeed;
+  $('spOn').onchange = saveSpeed;
   const cssVar = (n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
   function drawChart() {
     const c = $('chart'); if (!c.getContext) return;
@@ -749,6 +837,7 @@
     const secs = ((Date.now() - a.impactWall) / 1000).toFixed(1);
     buildHelp(a.e, a.src, why === 'timeout' ? 'crash_auto' : 'crash_now', true);
     log('alert', why === 'timeout' ? L('ev_alert_to') : L('ev_alert_user'), { s: secs }, { secondsFromImpact: +secs });
+    if (auto || why === 'manual_next') { go('help'); return; } // डेमो का क्रम: संदेश, नंबर, अस्पताल, फिर राहवीर
     openRvMode();
   }
   // आवाज़ से रद्द: चुनी भाषा के शब्द, और ok / okay / cancel हर भाषा में
@@ -780,7 +869,7 @@
   const RCK = { nh: L('rc_nh'), expressway: L('rc_expressway'), sh: L('rc_sh'), normal: L('rc_normal') };
   // दुर्घटना की जगह: src/location.js से (10 सेकंड की सबसे सटीक रीडिंग, या रुकी गाड़ी पर औसत)
   function where() {
-    const c = loc.crashLocation(Date.now());
+    const c = auto ? null : loc.crashLocation(Date.now());
     if (!c) return { lat: DEMO_LOC.lat, lon: DEMO_LOC.lon, acc: null, demo: true, note: [L('msg_demo_loc')] };
     const s = Math.round(c.ageS);
     let note = null;
@@ -799,14 +888,35 @@
    * net: सड़क और अस्पताल इंटरनेट से पूछने हैं या नहीं
    */
   function buildHelp(e, src, kind, net) {
-    const h = lastHelp = { e, src, kind, net, auto: !!auto, L: where(), when: new Date(), road: undefined, hosp: undefined };
+    const demoNet = demoMode || !!auto;
+    const h = lastHelp = { e, src, kind, net, auto: !!auto, demoRun: demoNet, L: where(), when: new Date(), road: undefined, hosp: undefined, roadEn: undefined };
     renderHelp();
     if (!net) return;
-    RC.road(h.L.lat, h.L.lon, lang).then((info) => { if (lastHelp === h) { h.road = info; renderHelp(); fillRv(); } });
-    RC.hospitals(h.L.lat, h.L.lon, lang).then((list) => { if (lastHelp === h) { h.hosp = list; renderHosp(); } });
+    // डेमो (केवल डेमो मोड या स्वचालित डेमो, असली मोड में कभी नहीं): जगह ही डेमो की हो, तो सड़क और अस्पताल भी नमूना-डेटा
+    if (demoNet && h.L.demo) { h.road = demoRoad(); h.hosp = demoHosp(); renderHelp(); fillRv(); return; }
+    RC.road(h.L.lat, h.L.lon, lang).then((info) => {
+      if (lastHelp !== h) return;
+      if (info || !demoNet || h.road === undefined) h.road = info || (demoNet ? demoRoad() : info);
+      renderHelp(); fillRv();
+    });
+    RC.hospitals(h.L.lat, h.L.lon, lang).then((list) => {
+      if (lastHelp !== h) return;
+      h.hosp = list && list.length ? list : demoNet ? demoHosp() : list; renderHosp();
+    });
+    if (lang !== 'en') RC.road(h.L.lat, h.L.lon, 'en').then((info) => { if (lastHelp === h && info) { h.roadEn = info; renderHelp(); } });
+    if (demoNet) {
+      setTimeout(() => {
+        if (lastHelp !== h) return;
+        if (h.road === undefined) { h.road = demoRoad(); renderHelp(); fillRv(); }
+        if (h.hosp === undefined) { h.hosp = demoHosp(); renderHosp(); }
+      }, 5000);
+    }
   }
+  /** डेमो का नमूना-डेटा: राष्ट्रीय राजमार्ग (1033 सबसे ऊपर) और 2 नमूना अस्पताल; हर जगह "डेमो डेटा" लिखा */
+  function demoRoad() { const r = t('demo_road'); return { short: r, place: r + ' (' + t('demo_data') + ')', cls: 'nh', demo: true }; }
+  function demoHosp() { return [[1, 1200], [2, 3400]].map(([i, d]) => ({ demoI: i, name: '', dist: d, lat: null, lon: null, phone: '', emergency: false, demo: true })); }
   function refetchRoad() {
-    const h = lastHelp; if (!h || !h.net || h.native) return;
+    const h = lastHelp; if (!h || !h.net || h.native || (h.road && h.road.demo)) return;
     RC.road(h.L.lat, h.L.lon, lang).then((info) => { if (lastHelp === h && info) { h.road = info; renderHelp(); fillRv(); } });
   }
   const isTestMsg = (h) => demoMode || h.auto || (h.kind !== 'sos' && !!h.src && h.src.k !== 'src_real');
@@ -821,6 +931,7 @@
       blood: profile.blood, med: profile.med, countdown: e ? e.countdown : 15,
       lat: P.lat, lon: P.lon, acc: P.acc, note: P.note || null,
       place: h.road && h.road.place ? h.road.place : '', addr: '', time: fmtDateTime(h.when),
+      placeEn: h.road && h.road.demo ? I.t('en', 'demo_road') + ' (' + I.t('en', 'demo_data') + ')' : h.roadEn && h.roadEn.place ? h.roadEn.place : '',
     });
   }
   function renderHelp() {
@@ -831,6 +942,7 @@
     if (!h.net) setT(hr, null);
     else if (h.road === undefined) setT(hr, L('help_road_wait'));
     else if (!h.road) setT(hr, L('help_road_na'));
+    else if (h.road.demo) setParts(hr, [[L('help_road'), { r: h.road.short, c: { k: RCK[h.road.cls] } }], [L('demo_data')]]);
     else setT(hr, L('help_road'), { r: h.road.short || h.road.place, c: { k: RCK[h.road.cls] || L('rc_normal') } });
     const cs = profile.contacts.filter((c) => c.p);
     // Android ऐप में हर संपर्क के लिए WhatsApp (चैट खुलती है, संदेश भरा हुआ; भेजना इंसान दबाता है)
@@ -839,7 +951,7 @@
       ? cs.map((c) => `<div class="grid2"><a class="btn line small" href="sms:${encodeURIComponent(telOf(c.p))}?body=${encodeURIComponent(lastMsg)}">${esc(t('sms_to', { n: c.n || c.p }))}</a><a class="btn line small" href="tel:${encodeURIComponent(telOf(c.p))}">${esc(t('call_to', { n: c.n || c.p }))}</a></div>${wa(c)}`).join('')
       : `<p class="muted">${esc(t('no_contacts'))}</p>`;
     document.querySelectorAll('[data-wa]').forEach((b) => (b.onclick = () => {
-      if (auto) { toast(L('demo_blocked')); return; }
+      if (blocked()) { toast(L('demo_blocked')); return; }
       RN.call('whatsapp', { phone: b.dataset.wa, text: lastMsg }).catch(() => toast(L('wa_na')));
     }));
     $('nHelpAuto').hidden = !h.native;
@@ -866,7 +978,8 @@
     else if (h.hosp === undefined) inner = `<p class="muted">${esc(t('hosp_wait'))}</p>`;
     else if (h.hosp === null) inner = `<p class="muted">${esc(t('hosp_fail'))}</p>`;
     else if (!h.hosp.length) inner = `<p class="muted">${esc(t('hosp_none'))}</p>`;
-    else inner = h.hosp.map((x) => {
+    else inner = (h.hosp.some((x) => x.demo) ? `<span class="tag sim">${esc(t('demo_data'))}</span>` : '') + h.hosp.map((x) => {
+      if (x.demo) return `<div class="hosp"><b>${esc(t('demo_hosp', { i: x.demoI }))}</b><span class="muted">${esc(t('hosp_dist', { d: (x.dist / 1000).toFixed(1) }))} · ${esc(t('demo_data'))}</span></div>`;
       const tel = RD.telHref(x.phone);
       const route = `https://www.google.com/maps/dir/?api=1&destination=${x.lat.toFixed(6)},${x.lon.toFixed(6)}`;
       return `<div class="hosp"><b>${esc(x.name || t('hosp_noname'))}</b><span class="muted">${esc(t('hosp_dist', { d: (x.dist / 1000).toFixed(1) }))}${x.emergency ? ' · ' + esc(t('hosp_er')) : ''}</span>` +
@@ -878,13 +991,13 @@
     });
   }
   $('smsAll').onclick = $('rvSms').onclick = () => {
-    if (auto) { toast(L('demo_blocked')); return; }
+    if (blocked()) { toast(L('demo_blocked')); return; }
     const nums = profile.contacts.filter((c) => c.p).map((c) => telOf(c.p));
     if (!nums.length) { toast(L('need_contacts')); return; }
     location.href = `sms:${nums.join(',')}?body=${encodeURIComponent(lastMsg)}`;
   };
   $('shareBtn').onclick = async () => {
-    if (auto) { toast(L('demo_blocked')); return; }
+    if (blocked()) { toast(L('demo_blocked')); return; }
     try { if (navigator.share) { await navigator.share({ text: lastMsg }); return; } } catch (e) { return; }
     toast(L('share_na'));
     setTimeout(() => { location.href = 'https://wa.me/?text=' + encodeURIComponent(lastMsg); }, 1200);
@@ -899,7 +1012,10 @@
     $('rvName').textContent = profile.name || t('rv_no_name');
     $('rvBlood').textContent = profile.blood || t('rv_unknown');
     $('rvMed').textContent = profile.med || t('rv_none');
-    $('rvContacts').innerHTML = profile.contacts.filter((c) => c.p).slice(0, 2).map((c) => `<a class="btn line small" href="tel:${encodeURIComponent(telOf(c.p))}">${esc(t('rv_family', { n: c.n || c.p }))}</a>`).join('');
+    const fam = profile.contacts.filter((c) => c.p).slice(0, 2);
+    $('rvContacts').innerHTML = fam.length
+      ? fam.map((c) => `<a class="btn line small" href="tel:${encodeURIComponent(telOf(c.p))}">${esc(t('rv_family', { n: c.n || c.p }))}</a>`).join('')
+      : `<p class="muted">${esc(t('rv_family_none'))}</p>`;
     $('rvRakt').href = HL.LINKS.eraktkosh.url;
     renderLines();
     if (rvAckAt) { $('rvAckS').hidden = false; setT($('rvAckS'), L('rv_ack_done'), { t: fmtTime(rvAckAt) }); } else $('rvAckS').hidden = true;
@@ -987,6 +1103,7 @@
     tripOn = true; lastRoadAt = 0;
     $('tripCard').hidden = false;
     log('trip', L('ev_trip'));
+    nightCheck();
     go('guard');
     const ok = await wake();
     setT($('wakeS'), ok ? L('wake_on') : L('wake_na'));
@@ -1015,7 +1132,8 @@
   function scrollToEl(id) { const el = $(id); if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' }); }
   async function runAutoDemo() {
     if (auto) return;
-    const A = auto = { stopped: false, t0: Date.now() };
+    const A = auto = { stopped: false, t0: Date.now(), madeDemo: !demoMode };
+    if (A.madeDemo) setDemo(true); // नमूना-प्रोफ़ाइल, नकली नंबर; डेमो खत्म होते ही असली प्रोफ़ाइल
     unlockAudio();
     body.classList.add('autodemo');
     $('demoBar').hidden = false;
@@ -1024,32 +1142,35 @@
     try {
       log('autodemo', L('ev_autodemo'));
       if (alarm) { stopAlarm(); alarm = null; }
-      exitRvMode(false); rvAckAt = null;
+      exitRvMode(false); rvAckAt = null; lastHelp = null;
       det = newDetector();
-      go('home'); await step(L('d_intro'), 4000);
-      go('guard'); setState('', L('st_rest')); await step(L('d_guard'), 4000);
+      go('home'); await step(L('d_intro'), 3000);
+      // 1. यात्रा-पहरा, 2. सड़क NH 35 (डेमो डेटा)
+      go('guard'); curRoad = null; updateRoadLine(); guardOn = true; setState('armed', L('st_armed')); await step(L('d_guard'), 4000);
+      curRoad = demoRoad(); updateRoadLine(); await step(L('d_road'), 4000);
+      // 3. गड्ढा: अलार्म नहीं
       say(L('d_pothole')); await playTrace('bike_pothole', 4000, A); if (A.stopped) throw STOP;
-      await step(L('d_pothole_ok'), 4000);
+      setState('armed', L('st_armed')); await step(L('d_pothole_ok'), 3000);
+      // 4. बाइक-दुर्घटना, 5. लॉक-स्क्रीन जैसा अलार्म और 15 सेकंड की असली गिनती
       say(L('d_crash')); await playTrace('bike_crash_freefall', 4000, A); if (A.stopped) throw STOP;
-      // अब अलार्म की असली 15 सेकंड की गिनती चल रही है
       say(L('d_alarm'));
       await waitFor(() => alarm && alarm.left <= 7, 9000, A);
       say(L('d_alarm2'));
       await waitFor(() => !alarm, 12000, A);
-      // गिनती पूरी: राहवीर स्क्रीन अपने-आप पूरी स्क्रीन पर
-      if (cur !== 'rv') openRvMode();
-      await step(L('d_rv'), 4000);
-      $('rvAck').click(); await step(L('d_rv_ack'), 4000);
+      // 6. संदेश, 7. 1033, 112 और 108, 8. नज़दीकी अस्पताल
+      if (cur !== 'help') go('help');
+      await step(L('d_msg'), 5000);
+      scrollToEl('helpLines'); await step(L('d_lines'), 5000);
+      scrollToEl('helpHosp'); await step(L('d_hosp'), 5000);
+      // 9. राहवीर स्क्रीन
+      openRvMode(); await step(L('d_rv'), 4000);
+      $('rvAck').click(); await step(L('d_rv_ack'), 3000);
       scrollToEl('rvHelper'); await step(L('d_rv2'), 4000);
-      exitRvMode(true); go('help');
-      await step(L('d_help'), 4000);
-      scrollToEl('msg'); await step(L('d_help_en'), 4000);
-      scrollToEl('helpLines'); await step(L('d_help2'), 4000);
-      scrollToEl('respCard'); await step(L('d_help3'), 4000);
-      go('log'); await step(L('d_log'), 4000);
+      // 10. लॉग
+      exitRvMode(true); go('log'); await step(L('d_log'), 4000);
       say(L('d_done'));
       A.seconds = Math.round((Date.now() - A.t0) / 1000);
-      await wait(3000, A);
+      await wait(2000, A);
     } catch (e) {
       if (e !== STOP) throw e;
     } finally {
@@ -1062,6 +1183,9 @@
     body.classList.remove('autodemo');
     $('demoBar').hidden = true;
     exitRvMode(false);
+    guardOn = false; setState('', L('st_rest'));
+    if (curRoad && curRoad.demo) { curRoad = null; updateRoadLine(); }
+    if (A.madeDemo) setDemo(false);
     window.TYLO_LAST_DEMO_SECONDS = A.seconds || Math.round((Date.now() - A.t0) / 1000);
   }
   function stopAutoDemo() {
@@ -1079,7 +1203,7 @@
 
   // ---------- Android ऐप: स्थिति, सेटिंग, परीक्षण मोड, पहरा-सेवा, यात्रा रिकॉर्ड ----------
   /** प्रोफ़ाइल और भाषा Android को (केवल इसी फोन में रहती है) */
-  function nativeSync() { if (RN) RN.call('setProfile', { profile, lang }).catch(() => {}); }
+  function nativeSync() { if (RN) RN.call('setProfile', { profile: demoMode && realProfile ? realProfile : profile, lang, speed: speedCfg }).catch(() => {}); }
   async function refreshNative() {
     if (!RN) return;
     try { ns = await RN.call('status'); nguard = ns.guard || { guard: false }; } catch (e) { return; }
@@ -1177,6 +1301,9 @@
     RN.on('log', (e) => { nlog.unshift(e); nlog = nlog.slice(0, 300); if (cur === 'log') renderLog(); });
     RN.on('help', applyNativeHelp);
     RN.on('rec', () => refreshNative());
+    // Android पहरा-सेवा की गति-चेतावनी और रात की सलाह (बोलना और कंपन वहीं होता है; यहाँ केवल छोटी सूचना)
+    RN.on('speed', (d) => { if (d && d.v != null) toast(L('speed_warn'), { v: d.v }); });
+    RN.on('night', () => toast(L('night_warn')));
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') refreshNative(); });
     RN.call('getLog').then((r) => { nlog = (r && r.log) || []; renderLog(); }).catch(() => {});
     // पिछले 1 घंटे में भेजा मदद-संदेश हो, तो मदद-स्क्रीन पर वही
@@ -1188,6 +1315,7 @@
   // ---------- शुरुआत ----------
   translateAll();
   renderSetup();
+  renderSpeed();
   buildSteps();
   renderLangButtons();
   PERMS.forEach((k) => setPerm(k, perm[k]));
@@ -1218,6 +1346,7 @@
   // ब्राउज़र-जाँच के लिए (कोई असर नहीं)
   window.TYLO_APP = {
     go, setLang, setDemo, openFix, runAutoDemo, stopAutoDemo, normPhone, cancelRegex, composeMsg, toast,
-    state: () => ({ cur, lang, auto: !!auto, alarm: !!alarm, rv: rvActive, rvPulse: !!rvTimer, demo: demoMode, flow: flow ? { k: flow.queue[flow.i], mode: flow.mode } : null, perm: Object.assign({}, perm), help: lastHelp ? { kind: lastHelp.kind, road: lastHelp.road, hosp: lastHelp.hosp } : null }),
+    speedCfg: () => Object.assign({}, speedCfg), profile: () => JSON.parse(JSON.stringify(profile)),
+    state: () => ({ cur, lang, auto: !!auto, guardOn, tripOn, curRoad, alarm: !!alarm, rv: rvActive, rvPulse: !!rvTimer, demo: demoMode, flow: flow ? { k: flow.queue[flow.i], mode: flow.mode } : null, perm: Object.assign({}, perm), help: lastHelp ? { kind: lastHelp.kind, road: lastHelp.road, hosp: lastHelp.hosp } : null }),
   };
 })();

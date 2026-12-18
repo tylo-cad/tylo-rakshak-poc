@@ -19,7 +19,7 @@ const people = [
   { name: "O'Brien & Co", vehicle: 'car', people: 8, fuel: 'ev', blood: 'AB-', med: 'Diabetes; insulin' },
 ];
 const places = [
-  { lat: 25.4762, lon: 80.3359, acc: 7.4, note: null, place: 'NH 35, बाँदा, Banda', addr: '' },
+  { lat: 25.4762, lon: 80.3359, acc: 7.4, note: null, place: 'NH 35, बाँदा, Banda', addr: '', placeEn: 'NH 35, Banda, Uttar Pradesh' },
   { lat: 28.622788, lon: 77.213033, acc: null, note: ['msg_stale', { s: 42 }], place: '', addr: 'Station Road, Civil Lines, बाँदा, पिन 210001, Kotwali से 120 मीटर' },
   { lat: 13.0827, lon: 80.2707, acc: 34.5, note: ['msg_weak', { s: 3 }], place: 'SH 49, Chennai', addr: '' },
 ];

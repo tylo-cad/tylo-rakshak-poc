@@ -80,6 +80,12 @@ nav.tour button{flex:1;min-width:0;border:0;border-radius:12px;padding:8px;font:
 body:not(.tour) .steps,body:not(.tour) nav.tour,body:not(.tour) .touronly{display:none}
 body.tour #tabs{display:none}
 body:not(.tour):not(.demo) .devonly{display:none}
+/* "पूरा डेमो चलाएँ": डेमो मोड या "डेमो देखें" में होम पर सबसे ऊपर */
+body:not(.tour):not(.demo) .demoshow{display:none}
+body:not(.demo) .demoonly{display:none}
+.demobox{background:var(--yellow-bg);border:2px solid var(--yellow-line)}
+.demobox .btn{margin-top:0}
+.rvnote{background:var(--amber);color:var(--dark);border-radius:12px;padding:10px 12px;font-weight:700;margin:0 0 12px}
 /* अलार्म, भाषा, स्प्लैश और राहवीर-मोड में नीचे-ऊपर की पट्टियाँ नहीं */
 body[data-scr="alarm"] #tabs,body[data-scr="lang"] #tabs,body[data-scr="lang"] nav.tour,body[data-scr="lang"] .steps,body.splashing #tabs{display:none}
 body.rvmode:not(.autodemo) header,body.rvmode #tabs,body.rvmode .steps,body.rvmode nav.tour{display:none}
@@ -258,6 +264,10 @@ body.autodemo a[href^="tel:"],body.autodemo a[href^="sms:"]{pointer-events:none;
 
 <!-- होम -->
 <section class="screen" id="s-home" data-title-key="t_home">
+  <div class="card demoshow demobox" id="autoDemoCard">
+    <button class="btn amber big" id="autoDemoBtn" data-i18n="home_demo"></button>
+    <p class="muted" data-i18n="home_demo_p"></p>
+  </div>
   <h1 data-i18n="home_h"></h1>
   <p class="muted" data-i18n="home_p"></p>
   <div id="homeWarn"></div>
@@ -273,10 +283,6 @@ body.autodemo a[href^="tel:"],body.autodemo a[href^="sms:"]{pointer-events:none;
   <button class="btn dark big" id="tripBtn" data-i18n="home_trip"></button>
   <button class="btn line big" id="rvBtn" data-i18n="home_rv"></button>
   <button class="btn main big" id="homeSos" data-i18n="home_sos"></button>
-  <div class="card touronly">
-    <button class="btn amber" id="autoDemoBtn" data-i18n="home_demo"></button>
-    <p class="muted" data-i18n="home_demo_p"></p>
-  </div>
   <button class="btn line small" id="tourBtn" data-i18n="tour_btn"></button>
   <div class="note" data-i18n="home_note"></div>
 </section>
@@ -284,6 +290,7 @@ body.autodemo a[href^="tel:"],body.autodemo a[href^="sms:"]{pointer-events:none;
 <!-- संपर्क (सेटअप) -->
 <section class="screen" id="s-setup" data-title-key="t_setup">
   <h2 data-i18n="setup_h"></h2>
+  <div class="note demoonly testhdr" id="setupDemo" data-i18n="setup_demo_note"></div>
   <div class="note" data-i18n="privacy"></div>
   <div class="card">
     <label for="fName" data-i18n="f_name"></label><input id="fName" data-i18n-ph="f_name_ph" autocomplete="name">
@@ -306,6 +313,16 @@ body.autodemo a[href^="tel:"],body.autodemo a[href^="sms:"]{pointer-events:none;
   <div class="err" id="setupErr" role="alert"></div>
   <button class="btn main" id="saveSetup" data-i18n="setup_save"></button>
   <button class="btn line small" id="testSms" data-i18n="setup_test"></button>
+  <div class="card" id="spCard">
+    <h3 data-i18n="sp_h"></h3>
+    <p class="muted" data-i18n="sp_p"></p>
+    <label class="tog"><input type="checkbox" id="spOn"><span data-i18n="sp_on"></span></label>
+    <label for="spBike" data-i18n="sp_bike"></label><input id="spBike" type="number" inputmode="numeric" min="20" max="150" step="1">
+    <label for="spCar" data-i18n="sp_car"></label><input id="spCar" type="number" inputmode="numeric" min="20" max="150" step="1">
+    <label for="spCarNh" data-i18n="sp_car_nh"></label><input id="spCarNh" type="number" inputmode="numeric" min="20" max="150" step="1">
+    <div class="err" id="spErr" role="alert"></div>
+    <button class="btn dark small" id="spSave" data-i18n="sp_save"></button>
+  </div>
   <div class="card nativeonly" id="nsCard">
     <h3 data-i18n="ns_h"></h3>
     <p class="muted small" data-i18n="version_android"></p>
@@ -418,6 +435,7 @@ body.autodemo a[href^="tel:"],body.autodemo a[href^="sms:"]{pointer-events:none;
 <!-- राहवीर -->
 <section class="screen" id="s-rv" data-title-key="t_rv">
   <div class="rv">
+    <p class="rvnote rvhide" id="rvCardNote" data-i18n="rv_card_note"></p>
     <h2 class="rvhide" data-i18n="rv_h"></h2>
     <p class="alerth rvonly" data-i18n="rv_alert_h"></p>
     <p class="big" id="rvName"></p>
@@ -502,6 +520,7 @@ body.autodemo a[href^="tel:"],body.autodemo a[href^="sms:"]{pointer-events:none;
 <script src="src/helplines.js"></script>
 <script src="src/roadinfo.js"></script>
 <script src="src/message.js"></script>
+<script src="src/speed.js"></script>
 <script src="src/demo-traces.js"></script>
 <script src="src/app.js"></script>
 </body>

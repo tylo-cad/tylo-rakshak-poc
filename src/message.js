@@ -8,7 +8,7 @@
  *   o: { lang, kind: 'crash_auto'|'crash_now'|'sos', test: true/false, smsPrefix: true/false,
  *        name, vehicle: 'bike'|'car', people, fuel, blood, med, countdown,
  *        lat, lon, acc (मीटर या null), note: [कुंजी, मान] या null, place (सड़क वाली पंक्ति) , addr (गली/लैंडमार्क वाला पता या ''),
- *        time: '18-12-2026, 10:15:00' }
+ *        time: '18-12-2026, 10:15:00', placeEn: अंग्रेज़ी पैराग्राफ के लिए सड़क अंग्रेज़ी में (वैकल्पिक) }
  * smsPrefix: Android के परीक्षण मोड में हर SMS की शुरुआत "[परीक्षण, असली दुर्घटना नहीं]" से।
  */
 (function (root, factory) {
@@ -43,7 +43,8 @@
     lines.push(o.kind === 'sos' ? t('msg_ask_sos') : t('msg_ask'));
     // नीचे पूरा अंग्रेज़ी पैराग्राफ, ताकि दूसरी भाषा वाला संपर्क भी समझ सके
     if (o.lang !== 'en') {
-      const enPlace = [place, o.addr].filter(Boolean).join('; ');
+      // अंग्रेज़ी पैराग्राफ में सड़क अंग्रेज़ी में (placeEn मिले तो), ताकि पूरा पैराग्राफ एक भाषा में रहे; नाम जैसा है वैसा
+      const enPlace = [o.placeEn || place, o.addr].filter(Boolean).join('; ');
       const en = I.fill(I.EN_MSG[o.kind], { name: o.name || I.t('en', 'msg_user'), place: enPlace || I.EN_MSG.place_na, url, dp }, 'en');
       lines.push('', (o.test || o.smsPrefix ? I.EN_MSG.test + ' ' : '') + en);
     }

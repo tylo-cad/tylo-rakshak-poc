@@ -13,6 +13,7 @@ import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import android.location.GnssStatus
 import android.location.Location
+import android.media.AudioAttributes
 import android.location.LocationListener
 import android.location.LocationManager
 import android.media.AudioFormat
@@ -43,6 +44,8 @@ import `in`.tylo.rakshak.core.Fix
 import `in`.tylo.rakshak.core.JsMath
 import `in`.tylo.rakshak.core.LocationTracker
 import `in`.tylo.rakshak.core.Sample
+import `in`.tylo.rakshak.core.Speed
+import `in`.tylo.rakshak.core.SpeedWarner
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.BufferedWriter
@@ -145,6 +148,7 @@ class GuardService : Service(), SensorEventListener {
             autoStarted = intent?.getStringExtra("reason") == "vehicle"
             setup()
             NLog.add(this, "guard", "ev_n_guard_on")
+            nightCheck()
         }
         when (action) {
             ACT_SIM -> work.post { startSim() }
@@ -253,6 +257,43 @@ class GuardService : Service(), SensorEventListener {
         }
         if (!r.accepted && r.reason == "छलांग") NLog.add(this, "gps", "ev_gps_jump", jo("v" to r.impliedKmh))
         rec?.gps(now, l)
+        speedCheck(now)
+    }
+
+    // ---------- तेज़ गति की चेतावनी (core/Speed.kt, वेब का src/speed.js जैसा; पहचान-इंजन से अलग) ----------
+    private val speedW = SpeedWarner()
+    @Volatile private var roadCls = "unknown"
+    private var roadAt = 0.0
+
+    private fun speedCheck(now: Double) {
+        val cfg = Store.speed(this)
+        if (!cfg.on || simOn || Alarm.active) { speedW.overSince = null; return }
+        val prof = Store.profile(this)
+        val v = speedNow()
+        // कार: राष्ट्रीय राजमार्ग पर सीमा अलग, इसलिए तेज़ चलने पर सड़क का वर्ग (Nominatim, अधिकतम 1 मिनट में एक बार)
+        if (prof.vehicle == "car" && v != null && v > cfg.car && now - roadAt > 60_000) {
+            roadAt = now
+            filtered()?.let { f -> Thread { Lookup.road(this, f.lat, f.lon, Store.lang(this), 8000)?.road?.cls?.let { roadCls = it } }.start() }
+        }
+        val lim = Speed.limitFor(cfg, prof.vehicle, roadCls)
+        val w = speedW.push(now, v, lim) ?: return
+        main.post {
+            Tts.say(this, Lang.t(this, "speed_speak", mapOf("v" to w)), AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+            Sound.buzz(this, longArrayOf(0, 300, 150, 300, 150, 300))
+            NLog.add(this, "speed", "ev_speed", jo("v" to w, "lim" to lim))
+            Bus.emit("speed", jo("v" to w, "lim" to lim))
+        }
+    }
+
+    /** रात 10 से सुबह 6 के बीच यात्रा (पहरा) शुरू हो, तो एक बार सलाह */
+    private fun nightCheck() {
+        if (!Store.speed(this).on || !Speed.isNight(java.util.Calendar.getInstance().get(java.util.Calendar.HOUR_OF_DAY))) return
+        main.postDelayed({
+            Tts.say(this, Lang.t(this, "night_warn"), AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+            Sound.buzz(this, longArrayOf(0, 200, 100, 200))
+            NLog.add(this, "night", "ev_night")
+            Bus.emit("night", jo())
+        }, 1500)
     }
 
     private fun onGnss(s: GnssStatus) {
@@ -293,7 +334,11 @@ class GuardService : Service(), SensorEventListener {
     private fun onCrash(e: DetEvent.Crash, src: JSONObject) {
         NLog.add(this, "crash", "ev_crash", jo("src" to src, "g" to e.peakG, "d" to e.tiltDeg, "n" to e.severity, "sev" to kv(SEV[e.severityLabel] ?: "sev_mid")))
         val now = System.currentTimeMillis().toDouble()
-        crashLoc(now)?.let { Lookup.prefetch(this, it.lat, it.lon, Store.lang(this)) }
+        crashLoc(now)?.let {
+            val lang = Store.lang(this)
+            Lookup.prefetch(this, it.lat, it.lon, lang)
+            if (lang != "en") Lookup.prefetchRoad(this, it.lat, it.lon, "en")
+        }
         // वायुदाब: झटके के समय और 10 सेकंड बाद (केवल संकेत, फ़ैसले में नहीं)
         val p0 = pressure
         if (p0 != null) main.postDelayed({
