@@ -1,0 +1,34 @@
+# Node
+node_modules/
+npm-debug.log*
+
+# अस्थायी और अधूरी डाउनलोड फ़ाइलें
+*.crdownload
+*.part
+*.tmp
+*.temp
+*.log
+*.bak
+*~
+.cache/
+tmp/
+temp/
+
+# सिस्टम और एडिटर
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# निजी फ़ाइलें
+.env
+.env.*
+*.pem
+*.key
+.claude/settings.local.json
+
+# ऐप के रिकॉर्डर से सहेजी असली यात्राएँ (निजी लोकेशन)
+recordings/
+tylo-trip-*.json
+tylo-log.json
