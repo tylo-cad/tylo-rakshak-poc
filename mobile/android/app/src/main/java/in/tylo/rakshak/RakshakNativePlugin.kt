@@ -35,7 +35,7 @@ class RakshakNativePlugin : Plugin() {
         val c = context
         val g = GuardService.inst
         ok(call, jo(
-            "native" to true, "debug" to BuildConfig.DEBUG, "version" to BuildConfig.VERSION_NAME, "sdk" to Build.VERSION.SDK_INT,
+            "native" to true, "debug" to BuildConfig.DEBUG, "lite" to BuildConfig.LITE, "version" to BuildConfig.VERSION_NAME, "sdk" to Build.VERSION.SDK_INT,
             "testMode" to Store.testMode(c), "autoGuard" to Store.autoGuard(c), "perms" to Perms.status(c),
             "brand" to Build.MANUFACTURER, "oem" to Oem.brand(), "mappls" to Lookup.hasMappls(),
             "hasTestContacts" to (BuildConfig.DEBUG && hasAsset("test-contacts.json")),

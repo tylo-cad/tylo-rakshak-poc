@@ -1,4 +1,5 @@
-// debug APK बनाता है और बताता है कि वह कहाँ बनी।
+// दोनों प्रकार (lite और full) की debug APK बनाता है और बताता है कि वे कहाँ बनीं।
+// release (हस्ताक्षर वाली) APK के लिए: npm run release (scripts/build-release.js)
 // चलाना: mobile फ़ोल्डर में `npm run apk` (यह पहले वेब-फ़ाइलें कॉपी करके sync भी करता है)
 // ज़रूरत: JDK 17 या नया (JAVA_HOME), और Android SDK (Android Studio के साथ आता है)
 'use strict';
@@ -57,11 +58,14 @@ const javaHome = pickJava();
 if (!javaHome) { console.error('JDK 21 नहीं मिला। https://learn.microsoft.com/java/openjdk/download से JDK 21 इंस्टॉल करें।'); process.exit(1); }
 console.log('JDK: ' + javaHome);
 
-const r = spawnSync(win ? '"' + path.join(ANDROID, 'gradlew.bat') + '"' : './gradlew', ['assembleDebug', '--no-daemon'],
+const r = spawnSync(win ? '"' + path.join(ANDROID, 'gradlew.bat') + '"' : './gradlew', [process.env.RAKSHAK_GRADLE_TASKS || 'assembleLiteDebug assembleFullDebug', '--no-daemon'].join(' ').split(' '),
   { cwd: ANDROID, stdio: 'inherit', shell: win, env: Object.assign({}, process.env, { JAVA_HOME: javaHome }) });
 if (r.status !== 0) { console.error('APK नहीं बनी (ऊपर गलती देखें)।'); process.exit(r.status || 1); }
 
-const apk = path.join(ANDROID, 'app', 'build', 'outputs', 'apk', 'debug', 'app-debug.apk');
-if (!fs.existsSync(apk)) { console.error('APK फ़ाइल नहीं मिली: ' + apk); process.exit(1); }
-const mb = (fs.statSync(apk).size / 1048576).toFixed(1);
-console.log('\nAPK बन गई: ' + apk + ' (' + mb + ' MB)');
+if (process.env.RAKSHAK_GRADLE_TASKS) process.exit(0);
+for (const fl of ['lite', 'full']) {
+  const apk = path.join(ANDROID, 'app', 'build', 'outputs', 'apk', fl, 'debug', 'app-' + fl + '-debug.apk');
+  if (!fs.existsSync(apk)) { console.error('APK फ़ाइल नहीं मिली: ' + apk); process.exit(1); }
+  const mb = (fs.statSync(apk).size / 1048576).toFixed(1);
+  console.log('\n' + fl + ' debug APK बन गई: ' + apk + ' (' + mb + ' MB)');
+}

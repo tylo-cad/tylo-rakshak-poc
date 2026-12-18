@@ -169,6 +169,10 @@ class RahveerActivity : Activity() {
     }
 
     @Deprecated("Deprecated in Java")
+    override fun onResume() { super.onResume(); LiteSend.onOurScreen(this) }
+    override fun onPause() { LiteSend.onOurScreenGone(this); super.onPause() }
+    override fun onStop() { LiteSend.onOurScreenHidden(); super.onStop() }
+
     override fun onBackPressed() { /* लॉक-स्क्रीन पर गलती से बंद न हो; "राहवीर मोड बंद करें" से बंद होता है */ }
 
     override fun onDestroy() {

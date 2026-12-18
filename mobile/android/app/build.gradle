@@ -6,6 +6,9 @@ def localProps = new Properties()
 def localFile = rootProject.file('local.properties')
 if (localFile.exists()) localFile.withInputStream { localProps.load(it) }
 def mapplsKey = (localProps.getProperty('MAPPLS_KEY') ?: '').trim()
+// release हस्ताक्षर: keystore और पासवर्ड केवल local.properties में (git में नहीं), keystore फ़ाइल mobile/keystore/ में (git में नहीं)
+def relStore = (localProps.getProperty('RELEASE_STORE_FILE') ?: '').trim()
+def hasRelease = relStore && rootProject.file(relStore).exists()
 
 android {
     namespace "in.tylo.rakshak"
@@ -14,7 +17,7 @@ android {
         applicationId "in.tylo.rakshak"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 8
+        versionCode 9
         versionName "0.6.0-beta"
         // Mappls key: local.properties में MAPPLS_KEY=... हो तभी; न हो तो खाली, और ऐप OpenStreetMap से चलता है
         buildConfigField "String", "MAPPLS_KEY", "\"${mapplsKey}\""
@@ -27,6 +30,28 @@ android {
     }
     buildFeatures {
         buildConfig true
+    }
+    // दो प्रकार: lite (WhatsApp से इंस्टॉल लायक: SMS और कॉल एक टैप में) और full (अपने-आप SMS और कॉल; USB या Play से)
+    flavorDimensions = ['dist']
+    productFlavors {
+        lite {
+            dimension 'dist'
+            buildConfigField "boolean", "LITE", "true"
+        }
+        full {
+            dimension 'dist'
+            buildConfigField "boolean", "LITE", "false"
+        }
+    }
+    signingConfigs {
+        release {
+            if (hasRelease) {
+                storeFile rootProject.file(relStore)
+                storePassword localProps.getProperty('RELEASE_STORE_PASSWORD')
+                keyAlias localProps.getProperty('RELEASE_KEY_ALIAS')
+                keyPassword localProps.getProperty('RELEASE_KEY_PASSWORD')
+            }
+        }
     }
     kotlinOptions {
         jvmTarget = '21'
@@ -46,6 +71,7 @@ android {
     }
     buildTypes {
         release {
+            if (hasRelease) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }
@@ -121,7 +147,7 @@ tasks.withType(Test).configureEach {
     systemProperty 'rakshak.i18n', i18nJson.absolutePath
 }
 
-tasks.matching { it.name == 'mergeDebugAssets' || it.name == 'generateDebugAssets' }.configureEach { dependsOn copyTestContacts }
+tasks.matching { it.name ==~ /(merge|generate)\w*DebugAssets/ }.configureEach { dependsOn copyTestContacts }
 
 // Kotlin वाले हिस्से के शब्द: src/i18n.js से i18n.json; और "दुर्घटना-नमूना चलाएँ" के लिए bike_crash_freefall (सिंथेटिक)
 def copyNativeAssets = tasks.register('copyNativeAssets') {
@@ -138,7 +164,7 @@ def copyNativeAssets = tasks.register('copyNativeAssets') {
         copy { from trace; into out; rename { 'sim_trace.json' } }
     }
 }
-tasks.matching { it.name ==~ /(merge|generate)(Debug|Release)Assets/ || it.name ==~ /package(Debug|Release)/ }.configureEach { dependsOn copyNativeAssets }
+tasks.matching { it.name ==~ /(merge|generate)\w*(Debug|Release)Assets/ || it.name ==~ /package\w*(Debug|Release)/ }.configureEach { dependsOn copyNativeAssets }
 
 try {
     def servicesJSON = file('google-services.json')

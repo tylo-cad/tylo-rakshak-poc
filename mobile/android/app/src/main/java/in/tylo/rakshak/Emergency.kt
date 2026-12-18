@@ -95,12 +95,15 @@ object Emergency {
         if (send) {
             Ble.markSent(c)
             val smsTo = P.active.filter { it.sms && !Helplines.isEmergencyNumber(it.p) }
-            if (!Perms.hasSms(c) || smsTo.isEmpty()) NLog.add(c, "sms", "ev_n_sms_off") else SmsSender.start(c, smsTo, msg)
             val callTo = P.active.filter { it.call && !Helplines.isEmergencyNumber(it.p) }
+            if (BuildConfig.LITE) { main.post { LiteSend.start(c, smsTo, callTo, msg) } }
+            else {
+            if (!Perms.hasSms(c) || smsTo.isEmpty()) NLog.add(c, "sms", "ev_n_sms_off") else SmsSender.start(c, smsTo, msg)
             if (!Perms.hasCall(c) || callTo.isEmpty()) NLog.add(c, "call", "ev_n_call_off")
             else {
                 val voice = Lang.t(c, if (test) "call_voice_test" else "call_voice", mapOf("name" to P.name.ifEmpty { I.t(lang, "msg_user") }))
                 main.postDelayed({ CallChain.start(c, callTo, voice) }, 8000) // पहले SMS निकल जाएँ
+            }
             }
         }
         if (!Net.online(c)) {
@@ -111,6 +114,122 @@ object Emergency {
 
     private fun facilities(l: List<`in`.tylo.rakshak.core.Facility>) = JSONArray().apply {
         l.forEach { put(jo("name" to it.name, "lat" to it.lat, "lon" to it.lon, "dist" to it.dist, "phone" to it.phone, "er" to it.emergency)) }
+    }
+}
+
+/**
+ * Lite संस्करण (WhatsApp से इंस्टॉल होने लायक; SEND_SMS, CALL_PHONE, READ_PHONE_STATE नहीं):
+ * दुर्घटना पर फोन का SMS ऐप सभी संपर्कों के नंबर और पूरे संदेश के साथ खुलता है, भेजना इंसान "भेजें" दबाकर करता है।
+ * SMS ऐप से लौटने पर डायलर पहले संपर्क के नंबर के साथ खुलता है (कॉल इंसान दबाए)। 112 और 108 कभी नहीं।
+ * Android 10+ पीछे चल रहे ऐप को दूसरा ऐप खोलने नहीं देता: इसलिए SMS ऐप हमारी किसी सामने वाली स्क्रीन से खुलता है
+ * (राहवीर या ऐप), फोन खुलने पर या ऐप खोलने पर। सूचना का टैप हमेशा काम करता है।
+ * साथ में एक सूचना, जिसमें "SMS भेजें" और "कॉल" दोनों, ताकि फोन लॉक हो या कुछ न खुले तब भी एक टैप में हो।
+ */
+object LiteSend {
+    @Volatile private var pendingDial: Contact? = null
+    @Volatile private var smsOpenedAt = 0L
+
+    fun smsIntent(to: List<Contact>, text: String): Intent =
+        Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:" + to.joinToString(";") { it.tel })).putExtra("sms_body", text)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    fun dialIntent(ct: Contact): Intent = Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + ct.tel)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    @Volatile private var pendingSms: Pair<List<Contact>, String>? = null
+    private var unlockRx: android.content.BroadcastReceiver? = null
+    /** अभी सामने वाली हमारी स्क्रीन (राहवीर या ऐप), न हो तो null */
+    @Volatile private var front: java.lang.ref.WeakReference<android.app.Activity>? = null
+
+    @Volatile private var hiddenBySms = false
+    fun onOurScreenGone(a: android.app.Activity) { if (front?.get() === a) front = null }
+    /** हमारी स्क्रीन पूरी तरह ढक गई (onStop): SMS ऐप खुलने के बाद हो, तो लौटने पर डायलर */
+    fun onOurScreenHidden() { if (smsOpenedAt != 0L) hiddenBySms = true }
+
+    @Volatile private var last: Triple<List<Contact>, Contact?, String>? = null
+
+    /** सूचना दबाने पर (MainActivity के ज़रिए): हमेशा SMS ऐप, और फिर रक्षक पर लौटने पर डायलर
+     *  (Android 9 का Messages अपनी अलग कतार में खुलता है: उससे BACK पर होम आता है; तब रक्षक खोलने पर डायलर) */
+    fun openLast(a: android.app.Activity) {
+        val l = last ?: return
+        pendingSms = null
+        pendingDial = l.second
+        if (l.first.isEmpty()) { smsOpenedAt = 1L; hiddenBySms = true; onOurScreen(a); return }
+        openSms(a, l.first, l.third)
+    }
+
+    fun start(c: Context, smsTo: List<Contact>, callTo: List<Contact>, text: String) {
+        last = Triple(smsTo, callTo.firstOrNull(), text)
+        pendingDial = callTo.firstOrNull()
+        notify(c, smsTo, callTo.firstOrNull(), text)
+        if (smsTo.isEmpty()) { NLog.add(c, "sms", "ev_n_sms_off"); dialNow(c); return }
+        // फोन लॉक हो, तो SMS ऐप लॉक-स्क्रीन पर नहीं दिख सकता, और राहवीर स्क्रीन को ढक देता। इसलिए: फोन खुलते ही।
+        val kg = c.getSystemService(android.app.KeyguardManager::class.java)
+        if (kg != null && kg.isKeyguardLocked) { waitUnlock(c, smsTo, text); return }
+        openSms(front?.get() ?: c, smsTo, text)
+    }
+
+    private fun waitUnlock(c: Context, smsTo: List<Contact>, text: String) {
+        pendingSms = smsTo to text
+        if (unlockRx != null) return
+        val app = c.applicationContext
+        val rx = object : android.content.BroadcastReceiver() {
+            override fun onReceive(x: Context, i: Intent) {
+                runCatching { app.unregisterReceiver(this) }; unlockRx = null
+                // हमारी कोई स्क्रीन सामने हो (जैसे लॉक-स्क्रीन वाली राहवीर), तो उसी से खोलें; नहीं तो ऐप खुलने पर या सूचना से
+                val a = front?.get() ?: return
+                val p = pendingSms ?: return
+                pendingSms = null
+                openSms(a, p.first, p.second)
+            }
+        }
+        unlockRx = rx
+        runCatching { androidx.core.content.ContextCompat.registerReceiver(app, rx, android.content.IntentFilter(Intent.ACTION_USER_PRESENT), androidx.core.content.ContextCompat.RECEIVER_EXPORTED) } // USER_PRESENT केवल सिस्टम भेज सकता है
+    }
+
+    private fun openSms(c: Context, smsTo: List<Contact>, text: String) {
+        try {
+            hiddenBySms = false
+            c.startActivity(smsIntent(smsTo, text))
+            smsOpenedAt = System.currentTimeMillis()
+            NLog.add(c, "sms", "ev_n_lite_sms", jo("n" to smsTo.size))
+        } catch (_: Exception) { NLog.add(c, "sms", "ev_n_sms_off"); dialNow(c) }
+    }
+
+    /** हमारी कोई स्क्रीन सामने आई: रुका हुआ SMS (फोन खुला हो तो), या SMS ऐप से लौटे हों तो डायलर */
+    fun onOurScreen(c: android.app.Activity) {
+        front = java.lang.ref.WeakReference(c)
+        val p = pendingSms
+        if (p != null) {
+            val kg = c.getSystemService(android.app.KeyguardManager::class.java)
+            if (kg == null || !kg.isKeyguardLocked) { pendingSms = null; openSms(c, p.first, p.second) }
+            return
+        }
+        if (pendingDial == null || smsOpenedAt == 0L) return
+        if (!hiddenBySms) return // SMS ऐप अभी खुल ही रहा है (बीच की छोटी स्क्रीन), या खुला ही नहीं
+        dialNow(c)
+    }
+
+    private fun dialNow(c: Context) {
+        val ct = pendingDial ?: return
+        pendingDial = null; smsOpenedAt = 0L; hiddenBySms = false
+        try { c.startActivity(dialIntent(ct)); NLog.add(c, "call", "ev_n_lite_dial", jo("n" to ct.label)) } catch (_: Exception) { }
+    }
+
+    private fun notify(c: Context, smsTo: List<Contact>, first: Contact?, text: String) {
+        val flags = PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
+        val b = androidx.core.app.NotificationCompat.Builder(c, Notif.CH_ALARM)
+            .setSmallIcon(R.drawable.ic_stat_rakshak)
+            .setContentTitle(Lang.t(c, "lite_n_title"))
+            .setContentText(Lang.t(c, "lite_n_text"))
+            .setStyle(androidx.core.app.NotificationCompat.BigTextStyle().bigText(Lang.t(c, "lite_n_text")))
+            .setPriority(androidx.core.app.NotificationCompat.PRIORITY_MAX)
+            .setVisibility(androidx.core.app.NotificationCompat.VISIBILITY_PUBLIC)
+            .setAutoCancel(false)
+        // दबाने पर रक्षक खुलता है, और वहीं से SMS ऐप (फिर लौटने पर डायलर): Android सामने वाली स्क्रीन से ही दूसरा ऐप खोलने देता है
+        b.setContentIntent(PendingIntent.getActivity(c, 71, Intent(c, MainActivity::class.java).putExtra("lite_sms", true)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP), flags))
+        if (first != null) b.addAction(0, Lang.t(c, "lite_n_dial", mapOf("n" to first.label)), PendingIntent.getActivity(c, 72, dialIntent(first), flags))
+        runCatching { c.getSystemService(android.app.NotificationManager::class.java).notify(Notif.ID_LITE, b.build()) }
     }
 }
 

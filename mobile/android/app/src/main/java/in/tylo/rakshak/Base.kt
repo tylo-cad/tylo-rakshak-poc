@@ -176,7 +176,8 @@ object Perms {
     fun btOn(c: Context): Boolean = runCatching { (c.getSystemService(Context.BLUETOOTH_SERVICE) as? BluetoothManager)?.adapter?.isEnabled == true }.getOrDefault(false)
     fun hasFsi(c: Context) = if (Build.VERSION.SDK_INT >= 34) (c.getSystemService(NotificationManager::class.java)).canUseFullScreenIntent() else true
     fun hasBatt(c: Context) = (c.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(c.packageName)
-    fun hasTelephony(c: Context) = c.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
+    /** अपने-आप SMS और कॉल लागू हैं या नहीं: फोन में SIM-सुविधा हो, और यह full संस्करण हो (lite में SMS और कॉल की अनुमति ही नहीं) */
+    fun hasTelephony(c: Context) = !BuildConfig.LITE && c.packageManager.hasSystemFeature(PackageManager.FEATURE_TELEPHONY)
 
     /** हर अनुमति: ok (मिली), no (नहीं), na (इस फोन या Android में लागू नहीं) */
     fun status(c: Context): JSONObject {
@@ -216,6 +217,7 @@ object Notif {
     const val ID_ALARM = 12
     const val ID_RV = 13
     const val ID_NEAR = 14
+    const val ID_LITE = 15
 
     fun channels(c: Context) {
         val nm = c.getSystemService(NotificationManager::class.java)

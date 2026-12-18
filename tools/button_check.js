@@ -420,6 +420,9 @@ async function runAndroid() {
   await sleep(2500);
   adb('wait-for-device');
   const sdk = adb('shell', 'getprop', 'ro.build.version.sdk').trim();
+  // emulator में लॉक-स्क्रीन अक्सर बंद होती है: उसे चालू (बिना PIN, swipe वाली) करते हैं, ताकि "फोन लॉक" वाली जाँच असली लॉक-स्क्रीन पर हो
+  try { adb('shell', 'locksettings', 'set-disabled', 'false'); } catch (e) {}
+  const lockOn = (() => { try { return adb('shell', 'locksettings', 'get-disabled').trim() === 'false'; } catch (e) { return false; } })();
   adb('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP'); adb('shell', 'wm', 'dismiss-keyguard');
   adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); adb('shell', 'input', 'keyevent', 'KEYCODE_HOME');
   adb('shell', 'am', 'force-stop', PKG);
@@ -443,6 +446,10 @@ async function runAndroid() {
   const status = () => P.ev(`Capacitor.nativePromise('RakshakNative','status',{})`);
 
   await check('ऊपर की पट्टी (Android)', 'लाल "परीक्षण मोड" पट्टी और संस्करण', 'पट्टी दिखे; संस्करण "बीटा 0.6"', async () => { const v = await H.text('#verBadge'); return R((await H.visible('#testBar')) && v === T('version'), 'पट्टी ' + ((await H.visible('#testBar')) ? 'दिखी' : 'नहीं') + ', ' + v); });
+  await check('होम (Android)', '"Lite संस्करण" सूचना', 'lite में दिखे ("' + T('lite_note') + '"), full में नहीं', async () => {
+    await H.click('#tabs [data-tab="home"]'); const lite = !!(await status()).lite; const vis = await H.visible('.litenote');
+    return R(vis === lite, (lite ? 'lite' : 'full') + ': सूचना ' + (vis ? 'दिखी' : 'नहीं दिखी'));
+  });
   await commonChecks(P, H, ext);
 
   // Android की सेटिंग
@@ -485,7 +492,20 @@ async function runAndroid() {
     const a = await waitTop(/AlarmActivity/, 30000); return R(/AlarmActivity/.test(a), a);
   });
   await check('अलार्म (Android)', '"मैं ठीक हूँ — रद्द करें"', 'अलार्म रुके, लॉग में "रद्द"', async () => { const ok = tapNthButton('AlarmActivity', 0) || (await tapText(T('alarm_cancel'), 8000)); await sleep(1500); const k = await nlog(); return R(ok && k.indexOf('ev_cancel') >= 0 && k.indexOf('ev_cancel') < k.indexOf('ev_crash'), 'लॉग: ' + k.slice(0, 3).join(', ')); });
-  await check('अलार्म (Android)', 'गिनती पूरी (फोन लॉक, परीक्षण मोड)', 'SMS की कोशिश "[परीक्षण…]" के साथ; राहवीर स्क्रीन लॉक-स्क्रीन पर; 112/108 पर कोई कॉल नहीं', async () => {
+  const LITE = !!(await status()).lite;
+  if (LITE) await check('अलार्म (Android lite)', 'गिनती पूरी (फोन लॉक, परीक्षण मोड)', 'राहवीर स्क्रीन लॉक-स्क्रीन पर; कोई SMS या कॉल अपने-आप नहीं (lite में अनुमति ही नहीं); SMS ऐप फोन खुलने तक रुका', async () => {
+    adb('shell', 'input', 'keyevent', 'KEYCODE_SLEEP'); await sleep(1500);
+    adb('shell', 'am', 'start-foreground-service', '-n', PKG + '/.GuardService', '-a', 'in.tylo.rakshak.GUARD_SIM');
+    await waitTop(/AlarmActivity/, 30000);
+    const inStack = () => /RahveerActivity/.test(adb('shell', 'dumpsys', 'activity', 'activities'));
+    const tw = Date.now(); while (Date.now() - tw < 45000 && !inStack()) await sleep(1000);
+    await sleep(8000);
+    const k = await nlog(); const top = topAct();
+    const auto = k.slice(0, 15).filter((x) => /ev_n_sms_sent|ev_n_call$|ev_n_lite_sms/.test(x));
+    const calls = adb('shell', 'dumpsys', 'telecom').match(/tel:(112|108)\b/g);
+    return R(/RahveerActivity/.test(top) && !auto.length && !calls, 'सामने: ' + top.split('/').pop() + '; अपने-आप SMS/कॉल: ' + (auto.join(', ') || 'कोई नहीं') + '; 112/108 कॉल: ' + (calls ? calls.length : 0));
+  });
+  if (!LITE) await check('अलार्म (Android)', 'गिनती पूरी (फोन लॉक, परीक्षण मोड)', 'SMS की कोशिश "[परीक्षण…]" के साथ; राहवीर स्क्रीन लॉक-स्क्रीन पर; 112/108 पर कोई कॉल नहीं', async () => {
     adb('shell', 'input', 'keyevent', 'KEYCODE_SLEEP'); await sleep(1500);
     adb('shell', 'am', 'start-foreground-service', '-n', PKG + '/.GuardService', '-a', 'in.tylo.rakshak.GUARD_SIM');
     await waitTop(/AlarmActivity/, 30000);
@@ -502,6 +522,32 @@ async function runAndroid() {
     return R(/RahveerActivity/.test(a) && smsOk && !calls, 'राहवीर ' + (/RahveerActivity/.test(a) ? 'खुली' : 'नहीं') + '; SMS: ' + (k.includes('ev_n_sms_sent') ? 'भेजा गया (लॉग)' : k.find((x) => /sms/.test(x)) || 'नहीं') + (prefix ? ', SMS-सूची में "[परीक्षण…]" से शुरू' : '') + '; 112/108 कॉल: ' + (calls ? calls.length : 0));
   });
   await check('राहवीर (Android, लॉक-स्क्रीन)', '"मैं मदद कर रहा/रही हूँ"', 'आवाज़ बंद, लॉग में', async () => { await waitTop(/RahveerActivity/, 8000); const ok = (await tapText(T('rv_ack'), 5000)) || tapNthButton('RahveerActivity', 0); await sleep(1200); return R(ok && (await nlog()).includes('ev_rv_ack'), ok ? 'लॉग: ev_rv_ack' : 'बटन नहीं मिला'); });
+  const digits = () => uiNodes().map((n) => n.text.replace(/\D/g, '')).join('|');
+  if (LITE) await check('Lite: SMS ऐप', 'फोन खोलना (या सूचना "' + T('lite_n_title') + '" दबाना)', 'रक्षक के ज़रिए SMS ऐप खुले: पाने वाले में संपर्क का नंबर, संदेश "[परीक्षण, असली दुर्घटना नहीं]" से शुरू, भेजा नहीं गया', async () => {
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME'); await sleep(1500); // राहवीर हटते ही लॉक-स्क्रीन; फिर फोन खोलना (swipe)
+    adb('shell', 'wm', 'dismiss-keyguard'); await sleep(2500);
+    // राहवीर लॉक-स्क्रीन पर सामने हो तो फोन खुलते ही SMS ऐप खुलता है; नहीं तो उपयोगकर्ता सूचना दबाता है
+    let tapped = true, how = 'फोन खुलते ही';
+    if (!/messaging|mms|sms/i.test(await waitTop(/messaging|mms|sms/i, 4000))) { adb('shell', 'cmd', 'statusbar', 'expand-notifications'); await sleep(1500); tapped = await tapText(T('lite_n_title'), 8000); how = 'सूचना ' + (tapped ? 'दबाई' : 'नहीं मिली'); }
+    const a = await waitTop(/messaging|mms|sms/i, 12000); await sleep(2500);
+    const nodes = uiNodes(); const all = nodes.map((n) => n.text).join(' | ');
+    const num = digits().includes(FAKE); const body = /\[परीक्षण, असली दुर्घटना नहीं\]/.test(all);
+    let sent = ''; try { sent = adb('shell', 'content', 'query', '--uri', 'content://sms/sent', '--projection', 'body'); } catch (e) {}
+    const k = await nlog();
+    return R(tapped && /messaging|mms|sms/i.test(a) && num && body && k.includes('ev_n_lite_sms'), how + '; खुला: ' + a.split('/')[0] + '; नंबर ' + (num ? 'भरा' : 'नहीं मिला') + '; संदेश ' + (body ? '"[परीक्षण…]" से भरा' : 'नहीं मिला') + '; लॉग: ' + (k.includes('ev_n_lite_sms') ? 'ev_n_lite_sms' : '–'));
+  });
+  if (LITE) await check('Lite: डायलर', 'SMS ऐप से वापस आना', 'डायलर पहले संपर्क के नंबर के साथ खुले (कॉल अपने-आप नहीं)', async () => {
+    for (let i = 0; i < 3 && /messaging|mms|sms/i.test(topAct()); i++) { adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await sleep(1200); }
+    let a = await waitTop(/dialer|contacts/i, 6000), via = '';
+    // Android 9 का Messages अपनी अलग कतार में खुलता है, BACK पर होम आता है: तब उपयोगकर्ता रक्षक फिर खोलता है
+    if (!/dialer|contacts/i.test(a)) { adb('shell', 'am', 'start', '-n', PKG + '/.MainActivity'); via = ' (होम आया, रक्षक दोबारा खोला)'; a = await waitTop(/dialer|contacts/i, 10000); }
+    await sleep(1500);
+    const num = digits().includes(FAKE); const k = await nlog();
+    const ok = /dialer|contacts/i.test(a) && num && k.includes('ev_n_lite_dial');
+    adb('shell', 'input', 'keyevent', 'KEYCODE_BACK'); await sleep(1500);
+    return R(ok, 'खुला: ' + a.split('/')[0] + via + '; नंबर ' + (num ? 'भरा' : 'नहीं मिला') + '; लॉग: ' + (k.includes('ev_n_lite_dial') ? 'ev_n_lite_dial' : '–'));
+  });
+  if (LITE && !/RahveerActivity/.test(topAct())) { adb('shell', 'am', 'start', '-n', PKG + '/.RahveerActivity'); await waitTop(/RahveerActivity/, 6000); }
   await check('राहवीर (Android, लॉक-स्क्रीन)', '"राहवीर मोड से बाहर"', 'स्क्रीन बंद हो', async () => {
     for (let i = 0; i < 6 && !uiNodes().some((n) => n.text === T('rv_exit')); i++) adb('shell', 'input', 'swipe', '540', '1800', '540', '500', '300');
     const ok = await tapText(T('rv_exit'), 6000); await sleep(1500); return R(ok && !/RahveerActivity/.test(topAct()), topAct());
@@ -531,8 +577,9 @@ async function runAndroid() {
     return R(secs >= 60 && secs <= 80 && newNative.length === 0, secs + ' सेकंड; Android SMS/कॉल घटनाएँ ' + newNative.length);
   });
   await check('पूरे ऐप में (Android)', 'JavaScript गलतियाँ', 'कोई नहीं', async () => R(P.errs.length === 0, P.errs.length ? P.errs.slice(0, 3).join(' | ') : '0'));
+  const lite = !!(await status()).lite;
   P.close();
-  return sdk;
+  return { sdk, lite, lockOn };
 }
 
 // ---------- नतीजा लिखना ----------
@@ -557,9 +604,9 @@ function writeReport(kind, extra, sdk) {
 (async () => {
   try {
     if (ANDROID) {
-      const sdk = await runAndroid();
+      const { sdk, lite, lockOn } = await runAndroid();
       let model = ''; try { model = adb('shell', 'getprop', 'ro.product.model').trim(); } catch (e) {}
-      writeReport('Android ऐप (Android ' + ({ 28: '9', 29: '10', 30: '11', 31: '12', 32: '12L', 33: '13', 34: '14', 35: '15' }[sdk] || sdk) + ', API ' + sdk + ')', 'डिवाइस: ' + model + ' · debug APK, परीक्षण मोड चालू।\n', sdk);
+      writeReport('Android ऐप ' + (lite ? 'lite' : 'full') + ' (Android ' + ({ 28: '9', 29: '10', 30: '11', 31: '12', 32: '12L', 33: '13', 34: '14', 35: '15' }[sdk] || sdk) + ', API ' + sdk + ')', 'डिवाइस: ' + model + ' · ' + (lite ? 'lite' : 'full') + ' debug APK, परीक्षण मोड चालू, लॉक-स्क्रीन ' + (lockOn ? 'चालू (swipe, बिना PIN)' : 'बंद') + '।\n', sdk + '-' + (lite ? 'lite' : 'full'));
     } else {
       await runWeb();
       writeReport('वेब-ऐप', 'headless Edge/Chrome, 360 पिक्सल चौड़ी स्क्रीन (फोन जैसी)।\n');

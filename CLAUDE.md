@@ -1,7 +1,7 @@
 # TYLO रक्षक बीटा: Claude Code के लिए निर्देश
 
 ## प्रोजेक्ट क्या है
-- TYLO रक्षक का बीटा PoC: फोन के सेंसर और GPS से सड़क दुर्घटना पहचानकर, 15 सेकंड की गिनती के बाद आपात संदेश तैयार करने वाला वेब-ऐप (PWA), 5 भाषाओं में: हिंदी (पहली), English, বাংলা, मराठी, தமிழ்। अभी का संस्करण: बीटा 0.6, वेब और Android दोनों (versionCode 8, `mobile/android/app/build.gradle` में; हर नई APK पर 1 बढ़ाएँ)।
+- TYLO रक्षक का बीटा PoC: फोन के सेंसर और GPS से सड़क दुर्घटना पहचानकर, 15 सेकंड की गिनती के बाद आपात संदेश तैयार करने वाला वेब-ऐप (PWA), 5 भाषाओं में: हिंदी (पहली), English, বাংলা, मराठी, தமிழ்। अभी का संस्करण: बीटा 0.6, वेब और Android दोनों (versionCode 9, `mobile/android/app/build.gradle` में; हर नई APK पर 1 बढ़ाएँ)।
 - यह IIT मद्रास CoERS रोड सेफ्टी हैकाथॉन 2027 के लिए है, थीम 3 (दुर्घटना के बाद आपात देखभाल)। जमा करने की अंतिम तिथि 20 दिसंबर 2026 है।
 - संस्थापक: आशीष पांडे, TYLO, बाँदा।
 
@@ -21,7 +21,7 @@
 - `src/detector.js`: पहचान के नियम। ब्राउज़र और Node.js, दोनों में यही चलता है
 - `src/location.js`: GPS की सफ़ाई (250 km/h से तेज़ छलांग हटाना, 50 मीटर से कमज़ोर रीडिंग केवल गति के लिए, Kalman फ़िल्टर, आखिरी 3 गति का मध्यमान, दुर्घटना की सबसे सटीक जगह)। ब्राउज़र और Node.js, दोनों में यही चलता है
 - `src/digipin.js`: India Post की DIGIPIN विधि (जाँच: 28.622788, 77.213033 = 39J-49L-L8T4)
-- `src/i18n.js`: ऐप के सारे शब्द (542 कुंजियाँ, Android के शब्द भी), 5 भाषाओं (hi, en, bn, mr, ta) में, आवाज़ से रद्द करने के शब्द और मदद-संदेश का अंग्रेज़ी पैराग्राफ (`EN_MSG`)
+- `src/i18n.js`: ऐप के सारे शब्द (548 कुंजियाँ, Android के शब्द भी), 5 भाषाओं (hi, en, bn, mr, ta) में, आवाज़ से रद्द करने के शब्द और मदद-संदेश का अंग्रेज़ी पैराग्राफ (`EN_MSG`)
 - `src/roadinfo.js`: Nominatim reverse (`namedetails=1` के साथ) से सड़क का नाम, NH/SH नंबर, इलाका और सड़क का वर्ग (एक्सप्रेसवे, राष्ट्रीय राजमार्ग, राज्य राजमार्ग, सामान्य); Overpass से 5 किमी के अस्पताल। उपयोग-नीति: अनुरोधों में कम से कम 1.1 सेकंड, cache, दोहरा अनुरोध नहीं; अस्पताल की समय-सीमा 8 सेकंड। गलती या बिना इंटरनेट पर `null`। ब्राउज़र और Node.js, दोनों में
 - `src/helplines.js`: 112, 108, 1033 और e-RaktKosh, हर एक के स्रोत के साथ, और सड़क के वर्ग के हिसाब से नंबरों का क्रम। कोई नंबर बिना पक्के स्रोत के न जोड़ें
 - `src/message.js`: मदद-संदेश बनाना; Kotlin का `core/Message.kt` इससे हूबहू मिलता है (JUnit जाँचता है)
@@ -62,8 +62,8 @@
 - सड़क-जाँच: `node tools/test_roadinfo.js` (अपेक्षित नतीजा: "सड़क-जाँच सही: 38/38")
 - गति-परीक्षण: `node tools/test_speed.js` (अपेक्षित नतीजा: "गति-परीक्षण सही: 14/14")
 - पाँचों एक साथ: `npm test`
-- बटन-जाँच: `node tools/button_check.js` (अपेक्षित: "बटन-जाँच (वेब) सही: 78/78"); Android emulator पर `--android` (अपेक्षित: 52/52)
-- `src/location.js` बदले तो `node tools/test_location.js` चलाएँ और नतीजा बताएँ। `sw.js` की कैश-सूची में नई फ़ाइल जोड़ें और कैश का नाम बदलें (अभी v8)। कोई भी ऐप-फ़ाइल बदले, तब भी कैश का नाम बदलें।
+- बटन-जाँच: `node tools/button_check.js` (अपेक्षित: "बटन-जाँच (वेब) सही: 78/78"); Android emulator पर `--android`, जो APK इंस्टॉल हो उसी संस्करण की (अपेक्षित: full 53/53, lite 55/55)
+- `src/location.js` बदले तो `node tools/test_location.js` चलाएँ और नतीजा बताएँ। `sw.js` की कैश-सूची में नई फ़ाइल जोड़ें और कैश का नाम बदलें (अभी v9)। कोई भी ऐप-फ़ाइल बदले, तब भी कैश का नाम बदलें।
 - कंप्यूटर पर ऐप: `python -m http.server 8080`, फिर ब्राउज़र में http://localhost:8080 (कंप्यूटर पर सेंसर नहीं, इसलिए http://localhost:8080/?demo=1) (Mac और Linux पर `python3 -m http.server 8080`)
 - प्रकाशन: GitHub repository `tylo-rakshak-poc` (Public), Settings › Pages › Branch: main, folder: / (root)
 
@@ -83,10 +83,12 @@
   2. परीक्षण नंबर केवल `mobile/test-contacts.local.json` (git में नहीं)। "परीक्षण संपर्क भरें" केवल debug APK में।
   3. कोई key, keystore या पासवर्ड git में नहीं।
 - अनुमति-द्वार और Android स्क्रीनों के शब्द `src/i18n.js` से आते हैं (build में `i18n.json` बनती है)। `mobile/scripts/gate-strings.js` अब केवल ऐप का नाम बनाता है; `res/values*/strings.xml` हाथ से न बदलें।
-- APK बनाना: `mobile` फ़ोल्डर में `npm run apk` (वेब-फ़ाइलें कॉपी, sync, फिर debug APK)। JDK 21 चाहिए; स्क्रिप्ट उसे अपने-आप ढूँढती है। APK: `mobile/android/app/build/outputs/apk/debug/app-debug.apk`
-- Kotlin परीक्षण: `mobile/android` में `.\gradlew.bat testDebugUnitTest` (अपेक्षित: 21 परीक्षण सही, Kotlin पहचान 10/11, JS से फ़र्क 0)
+- **दो संस्करण (product flavors, `dist`):** **lite** (SEND_SMS, CALL_PHONE, READ_PHONE_STATE, MODIFY_AUDIO_SETTINGS नहीं; `src/lite/AndroidManifest.xml` में `tools:node="remove"`; `BuildConfig.LITE`; गिनती के बाद `Emergency.kt` का `LiteSend` SMS ऐप (सारे नंबर, पूरा संदेश) और फिर डायलर खोलता है; फोन लॉक हो तो खुलने पर; Android 14+ में दूसरा ऐप केवल हमारी सामने वाली स्क्रीन से खुल सकता है) WhatsApp से बाँटने के लिए; **full** (अपने-आप SMS और कॉल) USB या Play Internal testing के लिए। Play Protect की आधिकारिक रोक-सूची: RECEIVE_SMS, READ_SMS, BIND_NOTIFICATION_LISTENER_SERVICE, BIND_ACCESSIBILITY_SERVICE (ये कभी न जोड़ें)।
+- APK बनाना: `mobile` फ़ोल्डर में `npm run apk` (वेब-फ़ाइलें कॉपी, sync, फिर lite और full debug APK)। JDK 21 चाहिए; स्क्रिप्ट उसे अपने-आप ढूँढती है। APK: `mobile/android/app/build/outputs/apk/{lite,full}/debug/app-{lite,full}-debug.apk`
+- Release: keystore एक बार `node mobile/scripts/make-keystore.js` से (पासवर्ड आशीष खुद टर्मिनल में डालते हैं, Claude कभी नहीं देखे या रखे), `mobile/keystore/rakshak-release.jks`, पासवर्ड `mobile/android/local.properties` की RELEASE_ पंक्तियों में। फिर `mobile` में `npm run release`: `mobile/release-files/Rakshak-beta-0.6-{lite,full}.apk` और `-full.aab`। keystore/, release-files/, local.properties git में कभी नहीं। Play के कदम: `docs/play_internal_testing.md`
+- Kotlin परीक्षण: `mobile/android` में `.\gradlew.bat testLiteDebugUnitTest testFullDebugUnitTest` (अपेक्षित: दोनों में 21 परीक्षण सही, Kotlin पहचान 10/11, JS से फ़र्क 0)
 - Mappls key केवल `mobile/android/local.properties` में `MAPPLS_KEY=...`; key न हो तो OpenStreetMap। key कोड में कभी नहीं।
 - 112 पर SMS का बटन नहीं है: पक्का सरकारी तरीका नहीं मिला।
 - iOS: `mobile/ios/` में ढाँचा; Mac और Xcode चाहिए, जाँच नहीं हुई।
-- Emulator: API 28 और 35 पर बटन-जाँच 52/52 (README में तालिका)। बाकी: API 30/33/34 (image डाउनलोड होनी है), असली फोन पर परीक्षण (`results/phone_test_checklist.md`)।
+- Emulator: API 28 और 35 पर बटन-जाँच full 53/53, lite 55/55, असली swipe लॉक-स्क्रीन के साथ (औज़ार `locksettings set-disabled false` करता है; जाँच से पहले emulator में SIM (`gsm.sim.state` = LOADED) देखें) (README में तालिका)। बाकी: API 30/33/34 (image डाउनलोड होनी है), असली फोन पर परीक्षण (`results/phone_test_checklist.md`)।
 - emulator पर परीक्षण दुर्घटना: `adb root`, फिर `adb shell am start-foreground-service -n in.tylo.rakshak/.GuardService -a in.tylo.rakshak.GUARD_SIM` (केवल परीक्षण मोड में चलता है)

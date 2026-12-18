@@ -954,7 +954,7 @@
       if (blocked()) { toast(L('demo_blocked')); return; }
       RN.call('whatsapp', { phone: b.dataset.wa, text: lastMsg }).catch(() => toast(L('wa_na')));
     }));
-    $('nHelpAuto').hidden = !h.native;
+    $('nHelpAuto').hidden = !h.native || !!(ns && ns.lite);
     renderLines();
     renderHosp();
     // 500 मीटर के डेमो रक्षक: बीटा में नकली
@@ -1213,6 +1213,7 @@
   function renderNative() {
     if (!ns) return;
     $('testBar').hidden = !ns.testMode;
+    document.querySelectorAll('.litenote').forEach((el) => (el.hidden = !ns.lite)); // Lite: SMS और कॉल एक टैप में
     setT($('tmState'), ns.testMode ? L('tm_on_s') : L('tm_off_s'));
     setT($('tmBtn'), ns.testMode ? L('tm_turn_off') : L('tm_turn_on'));
     setT($('nsAuto'), ns.autoGuard ? L('ns_auto_on') : L('ns_auto_off'));

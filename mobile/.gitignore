@@ -12,3 +12,7 @@ android/local.properties
 # परीक्षण वाले असली फोन नंबर: केवल इस कंप्यूटर पर
 test-contacts.local.json
 *.local.json
+
+# release हस्ताक्षर की keystore (पासवर्ड केवल android/local.properties में) और बनी हुई release APK: कभी git में नहीं
+keystore/
+release-files/
