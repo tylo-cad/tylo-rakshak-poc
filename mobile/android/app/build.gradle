@@ -147,7 +147,7 @@ tasks.withType(Test).configureEach {
     systemProperty 'rakshak.i18n', i18nJson.absolutePath
 }
 
-tasks.matching { it.name ==~ /(merge|generate)\w*DebugAssets/ }.configureEach { dependsOn copyTestContacts }
+tasks.matching { it.name ==~ /(merge|generate)\w*DebugAssets/ || it.name ==~ /(?i)\w*debug\w*lint\w*|\w*lint\w*debug\w*/ }.configureEach { dependsOn copyTestContacts }
 
 // Kotlin वाले हिस्से के शब्द: src/i18n.js से i18n.json; और "दुर्घटना-नमूना चलाएँ" के लिए bike_crash_freefall (सिंथेटिक)
 def copyNativeAssets = tasks.register('copyNativeAssets') {
@@ -164,7 +164,7 @@ def copyNativeAssets = tasks.register('copyNativeAssets') {
         copy { from trace; into out; rename { 'sim_trace.json' } }
     }
 }
-tasks.matching { it.name ==~ /(merge|generate)\w*(Debug|Release)Assets/ || it.name ==~ /package\w*(Debug|Release)/ }.configureEach { dependsOn copyNativeAssets }
+tasks.matching { it.name ==~ /(merge|generate)\w*(Debug|Release)Assets/ || it.name ==~ /package\w*(Debug|Release)/ || it.name ==~ /(?i)\w*lint\w*/ }.configureEach { dependsOn copyNativeAssets }
 
 try {
     def servicesJSON = file('google-services.json')
